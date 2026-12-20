@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f0f11">
 <title>GTG 3D · Panel</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="iconos/favicon.png">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GTG 3D">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
 <style>
@@ -29,7 +34,8 @@
   #app { display:flex; min-height:100vh; }
   aside { width:240px; background:#131316; border-right:1px solid var(--borde); padding:18px 12px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; flex-shrink:0; }
   .marca { display:flex; align-items:center; gap:10px; font-weight:700; padding:2px 10px 18px; font-size:1.05rem; }
-  .marca i { background:var(--acento); color:#fff; border-radius:9px; width:32px; height:32px; display:grid; place-items:center; font-size:1.2rem; }
+  .marca img { width:38px; height:auto; }
+  .logo-login { display:block; margin:0 auto 10px; width:170px; max-width:60%; }
   .seccion { display:flex; align-items:center; gap:7px; font-size:.72rem; font-weight:600; color:var(--suave); margin:16px 8px 6px; }
   .seccion::before { content:''; width:3px; height:12px; background:var(--acento); border-radius:2px; }
   nav { flex:1; }
@@ -111,8 +117,8 @@
 
 <div id="login" class="centro" hidden>
   <div class="card">
-    <h1>GTG 3D</h1>
-    <p class="suave">Ingresá tu clave para entrar al panel.</p>
+    <img class="logo-login" src="iconos/logo-login.png" alt="GTG 3D">
+    <p class="suave" style="text-align:center">Ingresá tu clave para entrar al panel.</p>
     <label>Clave<input id="clave" type="password" autocomplete="current-password"></label>
     <p id="loginMsg" class="err"></p>
     <button id="entrar" class="btn full">Entrar</button>
@@ -121,7 +127,7 @@
 
 <div id="app" hidden>
   <aside id="menu">
-    <div class="marca"><i class="mdi mdi-printer-3d-nozzle-outline"></i> GTG 3D</div>
+    <div class="marca"><img src="iconos/logo-menu.png" alt="GTG 3D"> GTG 3D</div>
     <nav id="nav"></nav>
     <button id="salir" class="link">Cerrar sesión</button>
   </aside>
@@ -134,7 +140,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycby9sEKsH-mTgCqy0VwKaBoH4j6uHJxX0dMUeXOgR8YwwbTvqo7IuzfJFhBgKmLfewXOTQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
