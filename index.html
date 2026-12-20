@@ -3,34 +3,41 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0e1424">
+<meta name="theme-color" content="#0f0f11">
 <title>GTG 3D · Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
 <style>
-  :root { --fondo:#0e1424; --panel:#161e33; --borde:#26304d; --texto:#e8ecf6; --suave:#8f9bbd; --acento:#2ee6b6; --acento2:#ffb547; }
+  :root { --fondo:#0f0f11; --panel:#18181b; --borde:#2a2a2f; --texto:#f2f2f4; --suave:#9a9aa4; --acento:#ef6a4c; --acento2:#f59e0b; --verde:#22c55e; --azul:#3b9eff; --rojo:#ef4444; --naranja:#f97316; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; background:var(--fondo); color:var(--texto); font-family:system-ui,sans-serif; }
-  h1 { font-size:1.5rem; margin:0; } h2 { font-size:.95rem; margin:0 0 12px; color:var(--acento); letter-spacing:1px; text-transform:uppercase; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font-family:'Figtree',system-ui,sans-serif; }
+  h1 { font-size:1.7rem; margin:0; font-weight:700; } h2 { font-size:1rem; margin:0 0 12px; color:var(--texto); font-weight:600; }
   .suave { color:var(--suave); } .sm { font-size:.85rem; margin:8px 0 0; } .err { color:#ff8a8a; min-height:1.2em; }
-  .card { background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .card { background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:18px; margin-bottom:14px; }
   label { display:block; font-size:.75rem; color:var(--suave); text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; }
   input, select { width:100%; margin-top:5px; padding:11px; font:inherit; font-size:1rem; color:var(--texto); background:var(--fondo); border:1px solid var(--borde); border-radius:8px; color-scheme:dark; }
   input:focus, select:focus { outline:0; border-color:var(--acento); }
   button { font:inherit; cursor:pointer; }
   button:disabled { opacity:.5; cursor:wait; }
-  .btn { padding:10px 14px; background:var(--acento); color:#05241c; border:0; border-radius:10px; font-weight:700; }
-  .btn.sec { background:transparent; color:var(--acento); border:1px dashed var(--acento); }
+  .btn { padding:10px 16px; background:var(--acento); color:#fff; border:0; border-radius:10px; font-weight:700; }
+  .btn.sec { background:#222226; color:var(--texto); border:1px solid var(--borde); }
   .btn.full { width:100%; padding:15px; font-size:1.05rem; }
   .centro { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; }
   .centro .card { width:100%; max-width:380px; }
 
   #app { display:flex; min-height:100vh; }
-  aside { width:230px; background:#0b101d; border-right:1px solid var(--borde); padding:18px 12px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; flex-shrink:0; }
-  .marca { font-weight:700; letter-spacing:2px; color:var(--acento); padding:4px 10px 18px; }
+  aside { width:240px; background:#131316; border-right:1px solid var(--borde); padding:18px 12px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; flex-shrink:0; }
+  .marca { display:flex; align-items:center; gap:10px; font-weight:700; padding:2px 10px 18px; font-size:1.05rem; }
+  .marca i { background:var(--acento); color:#fff; border-radius:9px; width:32px; height:32px; display:grid; place-items:center; font-size:1.2rem; }
+  .seccion { display:flex; align-items:center; gap:7px; font-size:.72rem; font-weight:600; color:var(--suave); margin:16px 8px 6px; }
+  .seccion::before { content:''; width:3px; height:12px; background:var(--acento); border-radius:2px; }
   nav { flex:1; }
-  nav a { display:block; padding:12px; border-radius:10px; color:var(--suave); cursor:pointer; margin-bottom:4px; }
-  nav a.on { background:rgba(46,230,182,.12); color:var(--acento); }
+  nav a { display:flex; align-items:center; gap:12px; padding:11px 12px; border-radius:10px; color:#d4d4da; cursor:pointer; margin-bottom:2px; font-weight:500; }
+  nav a i { font-size:1.25rem; color:var(--suave); }
+  nav a:hover { background:#1e1e22; }
+  nav a.on { background:rgba(239,106,76,.14); color:var(--acento); }
+  nav a.on i { color:var(--acento); }
   .link { background:none; border:0; color:var(--suave); padding:10px; text-align:left; }
   .contenido { flex:1; min-width:0; }
   .top { display:none; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--borde); }
@@ -42,7 +49,7 @@
   .acciones .btn { padding:18px; font-size:1rem; }
   .pcard { display:flex; justify-content:space-between; align-items:center; gap:10px; }
   .pcard b { color:var(--acento); letter-spacing:2px; }
-  .estado { font-size:.8rem; padding:3px 10px; border-radius:20px; background:rgba(255,181,71,.15); color:var(--acento2); }
+  .estado { font-size:.8rem; padding:3px 10px; border-radius:20px; background:rgba(245,158,11,.15); color:var(--acento2); }
 
   .buscar { margin:0 0 12px; }
   .tabla { overflow-x:auto; border:1px solid var(--borde); border-radius:12px; }
@@ -63,17 +70,29 @@
   .total b { font-size:1.7rem; color:var(--acento2); }
   .pagos { display:grid; gap:10px; }
   .pill { margin:0; padding:14px; text-align:center; border:1px solid var(--borde); border-radius:10px; cursor:pointer; color:var(--texto); font-size:1rem; text-transform:none; }
-  .pill:has(input:checked) { border-color:var(--acento); background:rgba(46,230,182,.12); }
+  .pill:has(input:checked) { border-color:var(--acento); background:rgba(239,106,76,.14); }
   .pill input { display:none; }
   .codigo { font-size:2.4rem; letter-spacing:5px; color:var(--acento); font-weight:700; text-align:center; margin:10px 0; }
 
   .pie { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
-  .torta { width:150px; height:150px; border-radius:50%; flex-shrink:0; }
+  .torta { width:150px; height:150px; border-radius:50%; flex-shrink:0; -webkit-mask:radial-gradient(circle,transparent 46%,#000 47%); mask:radial-gradient(circle,transparent 46%,#000 47%); }
   .pie ul { list-style:none; padding:0; margin:0; flex:1; min-width:180px; font-size:.9rem; }
   .pie li { margin-bottom:5px; } .pie li i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
   .bar { display:grid; grid-template-columns:130px 1fr 100px; gap:8px; align-items:center; margin-bottom:8px; font-size:.85rem; }
   .bw { background:var(--fondo); border-radius:6px; height:12px; overflow:hidden; } .bw div { height:100%; }
   .bar b { text-align:right; }
+  .kt { background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:4px; }
+  .kt .cab { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; color:#d4d4da; font-size:.92rem; }
+  .kt .ic { width:40px; height:40px; border-radius:11px; display:grid; place-items:center; font-size:1.3rem; flex-shrink:0; }
+  .kt .num { font-size:1.7rem; font-weight:700; margin-top:6px; }
+  .kt .sub2 { color:var(--suave); font-size:.88rem; }
+  .kt a { color:var(--acento); cursor:pointer; font-weight:600; font-size:.9rem; margin-top:6px; }
+  .saludo { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .saludo p { margin:4px 0 0; color:var(--suave); }
+  .enlace { display:flex; align-items:center; gap:12px; padding:14px 16px; margin-bottom:16px; cursor:pointer; }
+  .enlace i:first-child { background:rgba(239,106,76,.14); color:var(--acento); border-radius:9px; width:36px; height:36px; display:grid; place-items:center; }
+  .enlace span { flex:1; }
+  .grid5 { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:16px; }
   .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:6px; }
   .btn.sec[data-act] { margin-left:6px; padding:6px 10px; }
   #velo { display:none; }
@@ -102,7 +121,7 @@
 
 <div id="app" hidden>
   <aside id="menu">
-    <div class="marca">GTG 3D</div>
+    <div class="marca"><i class="mdi mdi-printer-3d-nozzle-outline"></i> GTG 3D</div>
     <nav id="nav"></nav>
     <button id="salir" class="link">Cerrar sesión</button>
   </aside>
@@ -115,7 +134,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycby9sEKsH-mTgCqy0VwKaBoH4j6uHJxX0dMUeXOgR8YwwbTvqo7IuzfJFhBgKmLfewXOTQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -139,7 +158,8 @@ async function entrar(clave) {
   try {
     await api('login'); guardada.set(clave);
     $('login').hidden = true; $('app').hidden = false;
-    $('nav').innerHTML = NAV.map(([v, i, t]) => `<a data-v="${v}"><i class="mdi mdi-${i}"></i> ${t}</a>`).join('');
+    const SEC = { Pedidos:'Operaciones', Clientes:'Personas', Estadisticas:'Reportes y caja' };
+    $('nav').innerHTML = NAV.map(([v, i, t]) => (SEC[v] ? `<div class="seccion">${SEC[v]}</div>` : '') + `<a data-v="${v}"><i class="mdi mdi-${i}"></i> ${t}</a>`).join('');
     ir('inicio');
   } catch (e) { CLAVE = ''; guardada.set(''); $('login').hidden = false; $('loginMsg').textContent = e.message; }
 }
@@ -150,6 +170,7 @@ $('nav').onclick = e => { const a = e.target.closest('[data-v]'); if (a) ir(a.da
 $('burger').onclick = () => { $('menu').classList.add('abierto'); $('velo').classList.add('on'); };
 $('velo').onclick = () => { $('menu').classList.remove('abierto'); $('velo').classList.remove('on'); };
 document.addEventListener('click', e => {
+  const g = e.target.closest('[data-ir]'); if (g) return ir(g.dataset.ir);
   const b = e.target.closest('[data-f]'); if (b) return abrirForm(b.dataset.f, b.dataset.cod);
   const p = e.target.closest('[data-ped]'); if (p) return editarPedido(p.dataset.ped);
   const a = e.target.closest('[data-act]'); if (a) ACC[a.dataset.act](a.dataset.id);
@@ -171,16 +192,32 @@ function ir(v) {
 async function vistaInicio() {
   $('main').innerHTML = '<p class="suave">Cargando...</p>';
   try {
-    DATOS = await api('datos');
-    $('main').innerHTML = `<h1>Inicio</h1>
-      <div class="acciones">
-        <button class="btn" data-f="pedido">+ Nuevo pedido</button>
-        <button class="btn" data-f="ventaPedido">+ Venta desde pedido</button>
-        <button class="btn" data-f="venta">+ Venta sin pedido</button>
-        <button class="btn" data-f="compra">+ Nueva compra</button>
+    const [d, tv, res] = await Promise.all([api('datos'), api('tabla', { nombre: 'Ventas' }), api('resumen')]);
+    DATOS = d;
+    const h = d.hoy.split('-'), hoy = `${+h[2]}/${+h[1]}/${+h[0]}`;
+    const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'], meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    const f = new Date(+h[0], +h[1] - 1, +h[2]), hora = new Date().getHours();
+    const saludo = hora < 12 ? 'Buenos días' : hora < 20 ? 'Buenas tardes' : 'Buenas noches';
+    const vh = tv.filas.filter(r => String(r.valores[1]) === hoy), totalHoy = vh.reduce((s, r) => s + (Number(r.valores[4]) || 0), 0);
+    const cuenta = e => d.pedidos.filter(p => p.estado === e && String(p.envio).toLowerCase() !== 'entregado').length;
+    const porEntregar = d.pedidos.filter(p => ['En Empaquetado', 'Terminado'].includes(p.estado) && String(p.envio).toLowerCase() !== 'entregado').length;
+    const porCobrar = d.pedidos.filter(p => String(p.envio).toLowerCase() !== 'entregado' && !/^pagado/i.test(p.pago)).reduce((s, p) => s + p.total, 0);
+    const saldo = (res.find(r => norm(r.etiqueta).includes('saldo')) || { valor: 0 }).valor;
+    const kt = (t, ic, col, num, sub, lnk) => `<div class="kt"><div class="cab"><span>${t}</span><span class="ic" style="background:${col}22;color:${col}"><i class="mdi mdi-${ic}"></i></span></div><div class="num" style="color:${col}">${num}</div><div class="sub2">${sub}</div>${lnk ? `<a data-ir="${lnk}">Ver detalle</a>` : ''}</div>`;
+    const pend = pendientes();
+    $('main').innerHTML = `<div class="saludo"><div><h1>${saludo}</h1><p>${dias[f.getDay()][0].toUpperCase() + dias[f.getDay()].slice(1)}, ${f.getDate()} de ${meses[f.getMonth()]} de ${f.getFullYear()}</p></div>
+        <div><button class="btn" data-f="venta"><i class="mdi mdi-plus"></i> Nueva venta</button> <button class="btn sec" data-f="compra"><i class="mdi mdi-plus"></i> Nuevo gasto</button></div></div>
+      <div class="card enlace" data-ir="Estadisticas"><i class="mdi mdi-chart-box-outline"></i><span>Ver estadísticas y reportes completos</span><i class="mdi mdi-arrow-right suave"></i></div>
+      <p class="suave sm">Resumen de hoy.</p>
+      <div class="grid5">
+        ${kt('Ventas de hoy', 'cash', 'var(--verde)', fmt(totalHoy), `${vh.length} ${vh.length === 1 ? 'venta realizada' : 'ventas realizadas'}`, 'Ventas')}
+        ${kt('Pedidos en fabricación', 'printer-3d', 'var(--azul)', cuenta('En Fabricación'), `${cuenta('Demorado')} demorados`, 'Pedidos')}
+        ${kt('Listos para entregar', 'package-variant-closed', 'var(--naranja)', porEntregar, 'En empaquetado o terminados', 'Pedidos')}
+        ${kt('Por cobrar', 'wallet-outline', 'var(--acento2)', fmt(porCobrar), 'Pedidos sin pagar ni entregar')}
+        ${kt('Saldo de caja', 'scale-balance', saldo < 0 ? 'var(--rojo)' : 'var(--verde)', fmt(saldo), 'Resumen de amortización', 'Resumen')}
       </div>
-      <h2>Pedidos pendientes (${pendientes().length})</h2>
-      ${pendientes().map(p => `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span></div>
+      <h2>Pedidos pendientes (${pend.length})</h2>
+      ${pend.map(p => `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span></div>
         <div style="text-align:right"><span class="estado">${esc(p.estado)}</span><br><button class="btn" style="margin-top:8px" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Entregar</button></div></div>`).join('') || '<p class="suave">No hay pedidos pendientes.</p>'}`;
   } catch (e) { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -463,7 +500,7 @@ const bt = (act, id, ico, txt) => `<button class="btn sec" data-act="${act}" dat
 const cargando = () => { $('main').innerHTML = '<p class="suave">Cargando...</p>'; };
 const falla = e => { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; };
 const pagoTxt = s => String(s).replace('Tranferencia', 'Transferencia');
-const COLORES = ['#2ee6b6', '#ffb547', '#7c8cff', '#ff6b8b', '#4cc9f0', '#b388ff', '#a3e635', '#8f9bbd'];
+const COLORES = ['#22c55e', '#f97316', '#ef4444', '#3b9eff', '#f59e0b', '#a78bfa', '#14b8a6', '#8b8b94'];
 const suma = (lista, kf, vf) => { const m = {}; lista.forEach(x => { const k = kf(x); m[k] = (m[k] || 0) + vf(x); }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
 const topN = (arr, n) => arr.length > n ? [...arr.slice(0, n), ['Otros', arr.slice(n).reduce((s, x) => s + x[1], 0)]] : arr;
 
@@ -477,7 +514,7 @@ function pie(datos) {
 }
 function barras(datos) {
   const max = Math.max(...datos.map(d => Math.abs(d[1])), 1);
-  return datos.map(d => `<div class="bar"><span>${esc(d[0])}</span><div class="bw"><div style="width:${Math.abs(d[1]) / max * 100}%;background:${d[1] < 0 ? '#ff6b8b' : 'var(--acento)'}"></div></div><b>${fmt(d[1])}</b></div>`).join('') || '<p class="suave">Sin datos todavía.</p>';
+  return datos.map(d => `<div class="bar"><span>${esc(d[0])}</span><div class="bw"><div style="width:${Math.abs(d[1]) / max * 100}%;background:${d[1] < 0 ? '#ef4444' : 'var(--acento)'}"></div></div><b>${fmt(d[1])}</b></div>`).join('') || '<p class="suave">Sin datos todavía.</p>';
 }
 
 // ===== Ventas con su detalle =====
