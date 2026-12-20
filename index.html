@@ -67,6 +67,15 @@
   .pill input { display:none; }
   .codigo { font-size:2.4rem; letter-spacing:5px; color:var(--acento); font-weight:700; text-align:center; margin:10px 0; }
 
+  .pie { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .torta { width:150px; height:150px; border-radius:50%; flex-shrink:0; }
+  .pie ul { list-style:none; padding:0; margin:0; flex:1; min-width:180px; font-size:.9rem; }
+  .pie li { margin-bottom:5px; } .pie li i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+  .bar { display:grid; grid-template-columns:130px 1fr 100px; gap:8px; align-items:center; margin-bottom:8px; font-size:.85rem; }
+  .bw { background:var(--fondo); border-radius:6px; height:12px; overflow:hidden; } .bw div { height:100%; }
+  .bar b { text-align:right; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:6px; }
+  .btn.sec[data-act] { margin-left:6px; padding:6px 10px; }
   #velo { display:none; }
   @media (max-width:820px) {
     aside { position:fixed; z-index:20; left:0; top:0; transform:translateX(-100%); transition:transform .2s; }
@@ -106,11 +115,11 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbzAjD_eJIJgvjFsOdYpRqeMaF-k8_jatgpRWkoVKQOF3c5HT__k6KihavwTd0_G_iqFqg/exec";
+const API = "PEGAR_URL_API";
 
-const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas'],['Gastos','receipt-text-outline','Compras y gastos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Items','clipboard-list-outline','Detalle de ventas']];
-const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas', Gastos:'Compras y gastos', Productos:'Productos', Clientes:'Clientes', Items:'Detalle de ventas' };
-let PEDIDOS = [], BLOQUEO = '', CLAVE = '', DATOS = null, MODO = '', VISTA = 'inicio', ORIGEN = 'inicio', estadoTocado = false;
+const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
+const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
+let GASTOS = [], PRODS = [], CLIS = [], VENTAS = [], EDIT_ID = '', PEDIDOS = [], BLOQUEO = '', CLAVE = '', DATOS = null, MODO = '', VISTA = 'inicio', ORIGEN = 'inicio', estadoTocado = false;
 const $ = id => document.getElementById(id);
 const fmt = n => '$ ' + Number(n || 0).toLocaleString('es-AR');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -142,7 +151,12 @@ $('burger').onclick = () => { $('menu').classList.add('abierto'); $('velo').clas
 $('velo').onclick = () => { $('menu').classList.remove('abierto'); $('velo').classList.remove('on'); };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-f]'); if (b) return abrirForm(b.dataset.f, b.dataset.cod);
-  const p = e.target.closest('[data-ped]'); if (p) editarPedido(p.dataset.ped);
+  const p = e.target.closest('[data-ped]'); if (p) return editarPedido(p.dataset.ped);
+  const a = e.target.closest('[data-act]'); if (a) ACC[a.dataset.act](a.dataset.id);
+});
+document.addEventListener('change', e => {
+  const c = e.target.closest('[data-stock]');
+  if (c) api('stockProducto', { fila: +c.dataset.stock, stock: c.checked }).catch(err => { alert(err.message); c.checked = !c.checked; });
 });
 
 function ir(v) {
@@ -150,7 +164,7 @@ function ir(v) {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('tituloTop').textContent = v === 'inicio' ? 'GTG 3D' : TITULOS[v];
   $('menu').classList.remove('abierto'); $('velo').classList.remove('on');
-  v === 'inicio' ? vistaInicio() : v === 'Pedidos' ? vistaPedidos() : vistaTabla(v);
+  ({ inicio: vistaInicio, Pedidos: vistaPedidos, Ventas: vistaVentas, Gastos: vistaGastos, Productos: vistaProductos, Clientes: vistaClientes, Estadisticas: vistaStats, Resumen: vistaResumen })[v]();
 }
 
 // ===== Inicio =====
@@ -199,7 +213,7 @@ const iso = s => { const m = String(s).match(/^(\d+)\/(\d+)\/(\d{4})$/); return 
 const pCard = p => `<div class="card pcard" data-ped="${esc(p.codigo)}" style="cursor:pointer"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${esc(p.fecha)} · ${fmt(p.total)}${p.pago ? ' · ' + esc(p.pago) : ''}</span></div><span class="estado">${esc(p.estado)}</span></div>`;
 
 function paginar(cont, btn, lista, render, n = 10) {
-  if (!lista.length) { cont.innerHTML = '<p class="suave sm">Sin pedidos.</p>'; btn.hidden = true; return; }
+  if (!lista.length) { cont.innerHTML = '<p class="suave sm">Sin registros.</p>'; btn.hidden = true; return; }
   let k = 0;
   const mas = () => { cont.insertAdjacentHTML('beforeend', lista.slice(k, k + n).map(render).join('')); k += n; btn.hidden = k >= lista.length; btn.textContent = `Ver más (${Math.max(lista.length - k, 0)})`; };
   btn.onclick = mas; mas();
@@ -402,6 +416,7 @@ async function guardarForm() {
   $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
   const base = { fecha: $('fecha').value, items, cliente: { nombre: $('cliente').value, telefono: $('tel').value } };
   try {
+    if (MODO === 'editarVenta') { await api('editarVenta', { ...base, id: EDIT_ID, medioPago: pago.value }); ir('Ventas'); return; }
     if (MODO === 'pedido') {
       const r = await api('guardarPedido', { ...base, estado: $('estado').value });
       listo('Pedido guardado', r.codigo, 'Este es el código para que el cliente consulte el estado.', 'Presupuesto', r.total);
@@ -413,9 +428,9 @@ async function guardarForm() {
 }
 
 // ===== Compra de materiales / gastos =====
-function formCompra() {
-  const g = DATOS.gastos, lista = (id, a) => `<datalist id="${id}">${a.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
-  $('main').innerHTML = `<div class="barra"><h1>Nueva compra o gasto</h1><button class="btn sec" id="cancelar">Cancelar</button></div>
+function formCompra(g) {
+  const gl = DATOS.gastos, lista = (id, a) => `<datalist id="${id}">${a.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+  $('main').innerHTML = `<div class="barra"><h1>${g ? 'Editar' : 'Nueva'} compra o gasto</h1><button class="btn sec" id="cancelar">Cancelar</button></div>
     <section class="card"><label>Fecha<input id="fecha" type="date"></label>
       <div class="grid2"><label>Tipo de gasto<input id="tipo" list="lTipo" autocomplete="off"></label>
         <label>Categoría<input id="cat" list="lCat" autocomplete="off"></label></div>
@@ -423,13 +438,14 @@ function formCompra() {
       <div class="grid2"><label>Cantidad comprada<input id="cant" type="number" min="0" step="any" inputmode="decimal"></label>
         <label>Unidad<input id="uni" list="lUni" autocomplete="off"></label></div>
       <label>Costo total<input id="costo" type="number" min="0" step="any" inputmode="decimal"></label>
-      ${lista('lTipo', g.tipos)}${lista('lCat', g.categorias)}${lista('lUni', g.unidades)}
+      ${lista('lTipo', gl.tipos)}${lista('lCat', gl.categorias)}${lista('lUni', gl.unidades)}
       <p class="suave sm">Elegí de la lista o escribí igual que en tus listas del Sheets. El costo unitario se calcula solo en la planilla.</p></section>
     <p id="msg" class="err"></p><button id="guardar" class="btn full" type="button">Guardar compra</button>`;
   $('fecha').value = DATOS.hoy;
+  if (g) { $('fecha').value = iso(g.v[0]); $('tipo').value = g.v[1]; $('cat').value = g.v[2]; $('desc').value = g.v[3]; $('cant').value = g.v[4]; $('uni').value = g.v[5]; $('costo').value = g.v[6]; }
   $('cancelar').onclick = () => ir(ORIGEN);
   $('guardar').onclick = async () => {
-    const d = { fecha: $('fecha').value, tipo: $('tipo').value, categoria: $('cat').value, descripcion: $('desc').value,
+    const d = { fila: g ? g.fila : undefined, fecha: $('fecha').value, tipo: $('tipo').value, categoria: $('cat').value, descripcion: $('desc').value,
                 cantidad: $('cant').value, unidad: $('uni').value, costoTotal: $('costo').value };
     if (!d.fecha || !d.tipo.trim() || !d.categoria.trim() || !d.descripcion.trim() || !d.unidad.trim() || !(+d.cantidad > 0) || d.costoTotal === '') {
       $('msg').textContent = 'Completá todos los campos.'; return;
@@ -439,6 +455,181 @@ function formCompra() {
     catch (e) { $('msg').textContent = 'Error: ' + e.message; $('guardar').disabled = false; }
   };
 }
+
+// ===== Utilidades de vistas =====
+const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+const cab = (t, b = '') => `<div class="barra"><h1>${t}</h1><div>${b}</div></div>`;
+const bt = (act, id, ico, txt) => `<button class="btn sec" data-act="${act}" data-id="${esc(id ?? '')}"><i class="mdi mdi-${ico}"></i> ${txt}</button>`;
+const cargando = () => { $('main').innerHTML = '<p class="suave">Cargando...</p>'; };
+const falla = e => { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; };
+const pagoTxt = s => String(s).replace('Tranferencia', 'Transferencia');
+const COLORES = ['#2ee6b6', '#ffb547', '#7c8cff', '#ff6b8b', '#4cc9f0', '#b388ff', '#a3e635', '#8f9bbd'];
+const suma = (lista, kf, vf) => { const m = {}; lista.forEach(x => { const k = kf(x); m[k] = (m[k] || 0) + vf(x); }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+const top = (arr, n) => arr.length > n ? [...arr.slice(0, n), ['Otros', arr.slice(n).reduce((s, x) => s + x[1], 0)]] : arr;
+
+function pie(datos) {
+  const tot = datos.reduce((s, d) => s + d[1], 0);
+  if (!tot) return '<p class="suave">Sin datos todavía.</p>';
+  let acc = 0;
+  const grad = datos.map((d, i) => { const a = acc / tot * 100; acc += d[1]; return `${COLORES[i % 8]} ${a}% ${acc / tot * 100}%`; }).join(',');
+  return `<div class="pie"><div class="torta" style="background:conic-gradient(${grad})"></div><ul>${datos.map((d, i) =>
+    `<li><i style="background:${COLORES[i % 8]}"></i>${esc(d[0])} <b>${(d[1] / tot * 100).toFixed(1)}%</b> <span class="suave">(${d[2] ?? d[1]})</span></li>`).join('')}</ul></div>`;
+}
+function barras(datos) {
+  const max = Math.max(...datos.map(d => Math.abs(d[1])), 1);
+  return datos.map(d => `<div class="bar"><span>${esc(d[0])}</span><div class="bw"><div style="width:${Math.abs(d[1]) / max * 100}%;background:${d[1] < 0 ? '#ff6b8b' : 'var(--acento)'}"></div></div><b>${fmt(d[1])}</b></div>`).join('') || '<p class="suave">Sin datos todavía.</p>';
+}
+
+// ===== Ventas con su detalle =====
+const vCard = v => `<div class="card"><div class="pcard"><div><b>${esc(v.id)}</b> · ${esc(v.fecha)} · ${esc(v.cliente)}<br><span class="suave sm">${esc(pagoTxt(v.pago))}${v.cod ? ' · pedido ' + esc(v.cod) : ''}</span></div><b style="color:var(--acento2)">${fmt(v.total)}</b></div>
+  <div class="suave sm" style="margin:8px 0">${v.items.map(i => `${i[6]} × ${esc(i[4])}${i[8] ? ' (' + esc(i[8]) + ')' : ''} — ${fmt(i[5])}`).join('<br>') || 'Sin productos cargados'}</div>
+  ${bt('ev', v.id, 'pencil-outline', 'Editar')}${bt('bv', v.id, 'delete-outline', 'Borrar')}</div>`;
+
+async function vistaVentas() {
+  cargando();
+  try {
+    const [tv, ti] = await Promise.all([api('tabla', { nombre: 'Ventas' }), api('tabla', { nombre: 'Items' })]);
+    const items = {};
+    ti.filas.forEach(r => { const v = r.valores; if (v[0] === 'Venta') (items[v[1]] = items[v[1]] || []).push(v); });
+    VENTAS = tv.filas.slice().reverse().map(r => { const v = r.valores; return { fila: r.fila, id: v[0], fecha: v[1], cliente: v[2], tel: v[3], total: Number(v[4]) || 0, pago: v[5], cod: v[6], items: items[v[0]] || [] }; });
+    const total = VENTAS.reduce((s, v) => s + v.total, 0);
+    $('main').innerHTML = cab('Ventas y detalle', '<button class="btn" data-f="ventaPedido">+ Desde pedido</button><button class="btn" data-f="venta" style="margin-left:8px">+ Sin pedido</button>') +
+      `<div class="card"><span class="suave sm">Total de dinero por ventas (${VENTAS.length} ventas)</span><br><b style="font-size:1.6rem;color:var(--acento)">${fmt(total)}</b></div><div id="lv"></div><button class="btn sec" id="mv" style="width:100%"></button>`;
+    paginar($('lv'), $('mv'), VENTAS, vCard);
+  } catch (e) { falla(e); }
+}
+async function editarVentaUI(id) {
+  const v = VENTAS.find(x => x.id === id);
+  if (!v) return;
+  try { DATOS = await api('datos'); } catch (e) { return alert(e.message); }
+  ORIGEN = 'Ventas'; MODO = 'editarVenta'; EDIT_ID = id; BLOQUEO = '';
+  $('main').innerHTML = htmlForm('venta');
+  document.querySelector('#main h1').textContent = 'Editar venta ' + id;
+  $('guardar').textContent = 'Guardar cambios';
+  $('fecha').value = iso(v.fecha); $('cliente').value = v.cliente; $('tel').value = v.tel;
+  const r = [...document.querySelectorAll('input[name=pago]')].find(x => x.value === v.pago); if (r) r.checked = true;
+  $('cancelar').onclick = () => ir('Ventas'); $('mas').onclick = () => agregarLinea();
+  $('guardar').onclick = () => { if (v.cod && !confirm(`Esta venta pertenece al pedido ${v.cod}. También se van a actualizar su detalle, precio y pago. ¿Confirmás?`)) return; guardarForm(); };
+  if (v.items.length) v.items.forEach(i => agregarLinea({ nombre: i[4], precio: i[5], cantidad: i[6], color: i[8] })); else agregarLinea();
+  calcular();
+}
+async function borrarVentaUI(id) {
+  try {
+    const p = await api('borrarVenta', { id, confirmar: false });
+    if (!confirm(`Vas a borrar la venta ${p.id} de ${p.cliente} por ${fmt(p.total)} y sus ${p.items} productos.\n\n${p.aviso.join('\n')}\n\n¿Confirmás?`)) return;
+    await api('borrarVenta', { id, confirmar: true }); vistaVentas();
+  } catch (e) { alert(e.message); }
+}
+
+// ===== Compras y gastos =====
+async function vistaGastos() {
+  cargando();
+  try {
+    const t = await api('tabla', { nombre: 'Gastos' });
+    GASTOS = t.filas.slice().reverse().map(r => ({ fila: r.fila, v: r.valores }));
+    $('main').innerHTML = cab('Compras y gastos', '<button class="btn" data-f="compra">+ Nueva compra</button>') + '<div id="lg"></div><button class="btn sec" id="mg" style="width:100%"></button>';
+    paginar($('lg'), $('mg'), GASTOS, g => `<div class="card pcard"><div><b>${esc(g.v[3])}</b><br><span class="suave sm">${esc(g.v[0])} · ${esc(g.v[1])} · ${esc(g.v[2])} · ${esc(g.v[4])} ${esc(g.v[5])}</span></div><div style="text-align:right"><b style="color:var(--acento2)">${fmt(g.v[6])}</b><br>${bt('eg', g.fila, 'pencil-outline', '')}${bt('bg', g.fila, 'delete-outline', '')}</div></div>`);
+  } catch (e) { falla(e); }
+}
+
+// ===== Productos =====
+async function vistaProductos() {
+  cargando();
+  try {
+    const t = await api('tabla', { nombre: 'Productos' });
+    PRODS = t.filas.map(r => ({ fila: r.fila, nombre: r.valores[0], desc: r.valores[1], precio: r.valores[2], cat: r.valores[4], stock: r.valores[6] === true }));
+    $('main').innerHTML = cab('Productos', bt('np', '', 'plus', 'Nuevo producto')) + '<input id="buscar" class="buscar" placeholder="Buscar..."><div id="lp"></div>';
+    const dib = q => { $('lp').innerHTML = PRODS.filter(p => !q || norm(p.nombre + ' ' + p.cat).includes(q)).map(p => `<div class="card pcard"><div><b>${esc(p.nombre)}</b><br><span class="suave sm">${esc(p.cat)} · ${fmt(p.precio)}</span></div><div style="text-align:right"><label class="chk" style="margin:0 0 6px"><input type="checkbox" data-stock="${p.fila}" ${p.stock ? 'checked' : ''}> Con stock</label>${bt('ep', p.fila, 'pencil-outline', '')}${bt('bp', p.fila, 'delete-outline', '')}</div></div>`).join('') || '<p class="suave">Sin productos.</p>'; };
+    dib(''); $('buscar').oninput = e => dib(norm(e.target.value));
+  } catch (e) { falla(e); }
+}
+function formProducto(p) {
+  $('main').innerHTML = cab(p ? 'Editar producto' : 'Nuevo producto', '<button class="btn sec" id="cancelar">Cancelar</button>') +
+    `<section class="card"><label>Nombre<input id="pn"></label><label>Descripción<input id="pd"></label>
+     <div class="grid2"><label>Precio<input id="pp" type="number" min="0" step="any" inputmode="decimal"></label><label>Categoría<input id="pc"></label></div>
+     <label class="chk"><input type="checkbox" id="ps"> Tiene stock</label></section><p id="msg" class="err"></p><button class="btn full" id="guardar">Guardar</button>`;
+  if (p) { $('pn').value = p.nombre; $('pd').value = p.desc; $('pp').value = p.precio; $('pc').value = p.cat; $('ps').checked = p.stock; }
+  $('cancelar').onclick = vistaProductos;
+  $('guardar').onclick = async () => {
+    $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
+    try { await api('guardarProducto', { fila: p ? p.fila : undefined, nombre: $('pn').value, descripcion: $('pd').value, precio: $('pp').value, categoria: $('pc').value, stock: $('ps').checked }); DATOS = null; vistaProductos(); }
+    catch (e) { $('msg').textContent = 'Error: ' + e.message; $('guardar').disabled = false; }
+  };
+}
+
+// ===== Clientes =====
+async function vistaClientes() {
+  cargando();
+  try {
+    const t = await api('tabla', { nombre: 'Clientes' });
+    CLIS = t.filas.map(r => ({ fila: r.fila, id: r.valores[0], nombre: String(r.valores[1]), tel: String(r.valores[2]), alta: r.valores[3] }));
+    const cuenta = {}; CLIS.forEach(c => { const k = norm(c.nombre); cuenta[k] = (cuenta[k] || 0) + 1; });
+    $('main').innerHTML = cab('Clientes', bt('nc', '', 'plus', 'Nuevo cliente')) + '<input id="buscar" class="buscar" placeholder="Buscar..."><p class="suave sm" id="cc"></p><div id="lc"></div>';
+    const dib = q => {
+      const l = CLIS.filter(c => !q || norm(c.nombre + ' ' + c.tel).includes(q));
+      $('cc').textContent = `${l.length} de ${CLIS.length} clientes`;
+      $('lc').innerHTML = l.map(c => `<div class="card pcard"><div><b>${esc(c.nombre)}</b> ${cuenta[norm(c.nombre)] > 1 ? '<span class="estado">repetido</span>' : ''}${c.tel.replace(/\D/g, '').length < 10 ? ' <span class="estado">teléfono incompleto</span>' : ''}<br><span class="suave sm">${esc(c.id)} · ${esc(c.tel)} · alta ${esc(c.alta)}</span></div><div>${bt('ec', c.fila, 'pencil-outline', '')}${bt('bc', c.fila, 'delete-outline', '')}</div></div>`).join('');
+    };
+    dib(''); $('buscar').oninput = e => dib(norm(e.target.value));
+  } catch (e) { falla(e); }
+}
+function formCliente(c) {
+  $('main').innerHTML = cab(c ? 'Editar cliente' : 'Nuevo cliente', '<button class="btn sec" id="cancelar">Cancelar</button>') +
+    `<section class="card"><label>Nombre<input id="cn"></label><label>Teléfono<input id="ct" inputmode="tel"></label>
+     ${c ? '<label class="chk"><input type="checkbox" id="cp" checked> Si cambio el nombre, actualizarlo también en pedidos y ventas</label>' : ''}</section>
+     <p id="msg" class="err"></p><button class="btn full" id="guardar">Guardar</button>`;
+  if (c) { $('cn').value = c.nombre; $('ct').value = c.tel; }
+  $('cancelar').onclick = vistaClientes;
+  $('guardar').onclick = async () => {
+    $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
+    try { await api('guardarCliente', { fila: c ? c.fila : undefined, nombre: $('cn').value, telefono: $('ct').value, propagar: c ? $('cp').checked : false }); DATOS = null; vistaClientes(); }
+    catch (e) { $('msg').textContent = 'Error: ' + e.message; $('guardar').disabled = false; }
+  };
+}
+
+// ===== Estadísticas y resumen =====
+async function vistaStats() {
+  cargando();
+  try {
+    const [ti, tv, res] = await Promise.all([api('tabla', { nombre: 'Items' }), api('tabla', { nombre: 'Ventas' }), api('resumen')]);
+    const its = ti.filas.map(r => r.valores), ventas = its.filter(v => v[0] === 'Venta'), pedidos = its.filter(v => v[0] === 'Pedido');
+    const porPago = suma(tv.filas.map(r => r.valores), v => pagoTxt(v[5] || 'Sin dato'), v => +v[4] || 0);
+    const prods = [...new Set(pedidos.map(v => v[4]))].sort();
+    $('main').innerHTML = cab('Estadísticas') + `
+      <section class="card"><h2>Productos más vendidos (unidades)</h2>${pie(top(suma(ventas, v => v[4], v => +v[6] || 0), 7))}</section>
+      <section class="card"><h2>Ingresos por producto</h2>${barras(suma(ventas, v => v[4], v => +v[7] || 0).slice(0, 8))}</section>
+      <section class="card"><h2>Ventas por medio de pago</h2>${pie(porPago.map(d => [d[0], d[1], fmt(d[1])]))}</section>
+      <section class="card"><h2>Resumen de amortización</h2>${barras(res.map(r => [r.etiqueta, r.valor]))}</section>
+      <section class="card"><h2>Colores por producto (pedidos)</h2><select id="selProd">${prods.map(p => `<option>${esc(p)}</option>`).join('')}</select><div id="colores" style="margin-top:12px"></div></section>`;
+    const col = () => { const p = $('selProd').value; $('colores').innerHTML = pie(top(suma(pedidos.filter(v => v[4] === p), v => v[8] || 'Sin color', v => +v[6] || 0), 7)); };
+    if (prods.length) { $('selProd').onchange = col; col(); } else $('colores').innerHTML = '<p class="suave">Todavía no hay pedidos cargados.</p>';
+  } catch (e) { falla(e); }
+}
+async function vistaResumen() {
+  cargando();
+  try {
+    const res = await api('resumen');
+    const val = k => (res.find(r => norm(r.etiqueta).includes(k)) || { valor: 0 }).valor;
+    const ing = val('ingresos'), inv = val('inversion'), gan = ing - val('fijos') - val('insumos');
+    const kpi = (t, v, c) => `<div class="card"><span class="suave sm">${t}</span><br><b style="font-size:1.4rem;color:${c}">${v}</b></div>`;
+    $('main').innerHTML = cab('Resumen amortización') +
+      `<div class="kpis">${kpi('Ganancia operativa', fmt(gan), gan < 0 ? '#ff8a8a' : 'var(--acento)')}${kpi('Inversión inicial', fmt(inv), 'var(--texto)')}${kpi('Saldo de caja', fmt(val('saldo')), val('saldo') < 0 ? '#ff8a8a' : 'var(--acento)')}${kpi('Inversión recuperada', (inv ? gan / inv * 100 : 0).toFixed(1) + '%', 'var(--acento2)')}</div>
+       <section class="card"><h2>Detalle</h2>${res.map(r => `<div class="bar" style="grid-template-columns:1fr auto"><span>${esc(r.etiqueta)}</span><b>${fmt(r.valor)}</b></div>`).join('')}</section>
+       <section class="card"><h2>Gráfico</h2>${barras(res.map(r => [r.etiqueta, r.valor]))}</section>`;
+  } catch (e) { falla(e); }
+}
+
+// ===== Acciones de botones (editar, borrar, nuevo) =====
+const porFila = (lista, id) => lista.find(x => String(x.fila) === String(id));
+const ACC = {
+  ev: id => editarVentaUI(id), bv: id => borrarVentaUI(id),
+  eg: async id => { ORIGEN = 'Gastos'; try { DATOS = await api('datos'); } catch (e) { return alert(e.message); } formCompra(porFila(GASTOS, id)); },
+  bg: async id => { if (!confirm('¿Borrar esta compra o gasto?')) return; try { await api('borrarGasto', { fila: +id }); vistaGastos(); } catch (e) { alert(e.message); } },
+  np: () => formProducto(), ep: id => formProducto(porFila(PRODS, id)),
+  bp: async id => { const p = porFila(PRODS, id); if (!confirm(`¿Quitar "${p.nombre}" de la lista de productos? Los pedidos y ventas anteriores no se modifican.`)) return; try { await api('borrarProducto', { fila: +id }); vistaProductos(); } catch (e) { alert(e.message); } },
+  nc: () => formCliente(), ec: id => formCliente(porFila(CLIS, id)),
+  bc: async id => { const c = porFila(CLIS, id); if (!confirm(`¿Borrar a "${c.nombre}"?`)) return; try { await api('borrarCliente', { fila: +id }); vistaClientes(); } catch (e) { alert(e.message); } }
+};
 
 // ===== Arranque =====
 { const g = guardada.get(); if (g) entrar(g); else $('login').hidden = false; }
