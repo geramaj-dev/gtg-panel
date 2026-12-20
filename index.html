@@ -115,7 +115,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbzAjD_eJIJgvjFsOdYpRqeMaF-k8_jatgpRWkoVKQOF3c5HT__k6KihavwTd0_G_iqFqg/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -465,7 +465,7 @@ const falla = e => { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>
 const pagoTxt = s => String(s).replace('Tranferencia', 'Transferencia');
 const COLORES = ['#2ee6b6', '#ffb547', '#7c8cff', '#ff6b8b', '#4cc9f0', '#b388ff', '#a3e635', '#8f9bbd'];
 const suma = (lista, kf, vf) => { const m = {}; lista.forEach(x => { const k = kf(x); m[k] = (m[k] || 0) + vf(x); }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
-const top = (arr, n) => arr.length > n ? [...arr.slice(0, n), ['Otros', arr.slice(n).reduce((s, x) => s + x[1], 0)]] : arr;
+const topN = (arr, n) => arr.length > n ? [...arr.slice(0, n), ['Otros', arr.slice(n).reduce((s, x) => s + x[1], 0)]] : arr;
 
 function pie(datos) {
   const tot = datos.reduce((s, d) => s + d[1], 0);
@@ -596,12 +596,12 @@ async function vistaStats() {
     const porPago = suma(tv.filas.map(r => r.valores), v => pagoTxt(v[5] || 'Sin dato'), v => +v[4] || 0);
     const prods = [...new Set(pedidos.map(v => v[4]))].sort();
     $('main').innerHTML = cab('Estadísticas') + `
-      <section class="card"><h2>Productos más vendidos (unidades)</h2>${pie(top(suma(ventas, v => v[4], v => +v[6] || 0), 7))}</section>
+      <section class="card"><h2>Productos más vendidos (unidades)</h2>${pie(topN(suma(ventas, v => v[4], v => +v[6] || 0), 7))}</section>
       <section class="card"><h2>Ingresos por producto</h2>${barras(suma(ventas, v => v[4], v => +v[7] || 0).slice(0, 8))}</section>
       <section class="card"><h2>Ventas por medio de pago</h2>${pie(porPago.map(d => [d[0], d[1], fmt(d[1])]))}</section>
       <section class="card"><h2>Resumen de amortización</h2>${barras(res.map(r => [r.etiqueta, r.valor]))}</section>
       <section class="card"><h2>Colores por producto (pedidos)</h2><select id="selProd">${prods.map(p => `<option>${esc(p)}</option>`).join('')}</select><div id="colores" style="margin-top:12px"></div></section>`;
-    const col = () => { const p = $('selProd').value; $('colores').innerHTML = pie(top(suma(pedidos.filter(v => v[4] === p), v => v[8] || 'Sin color', v => +v[6] || 0), 7)); };
+    const col = () => { const p = $('selProd').value; $('colores').innerHTML = pie(topN(suma(pedidos.filter(v => v[4] === p), v => v[8] || 'Sin color', v => +v[6] || 0), 7)); };
     if (prods.length) { $('selProd').onchange = col; col(); } else $('colores').innerHTML = '<p class="suave">Todavía no hay pedidos cargados.</p>';
   } catch (e) { falla(e); }
 }
