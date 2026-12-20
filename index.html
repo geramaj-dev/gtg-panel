@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0e1424">
 <title>GTG 3D · Panel</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
 <style>
   :root { --fondo:#0e1424; --panel:#161e33; --borde:#26304d; --texto:#e8ecf6; --suave:#8f9bbd; --acento:#2ee6b6; --acento2:#ffb547; }
   * { box-sizing:border-box; }
@@ -98,18 +99,18 @@
   </aside>
   <div id="velo"></div>
   <div class="contenido">
-    <div class="top"><button id="burger" aria-label="Menú">☰</button><b id="tituloTop">GTG 3D</b></div>
+    <div class="top"><button id="burger" aria-label="Menú"><i class="mdi mdi-menu"></i></button><b id="tituloTop">GTG 3D</b></div>
     <main id="main"></main>
   </div>
 </div>
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbzAjD_eJIJgvjFsOdYpRqeMaF-k8_jatgpRWkoVKQOF3c5HT__k6KihavwTd0_G_iqFqg/exec";
+const API = "PEGAR_URL_API";
 
-const NAV = [['inicio','🏠','Inicio'],['Pedidos','📦','Pedidos'],['Ventas','🛒','Ventas'],['Gastos','🧾','Compras y gastos'],['Productos','🏷️','Productos'],['Clientes','👥','Clientes'],['Items','📋','Detalle de ventas']];
+const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas'],['Gastos','receipt-text-outline','Compras y gastos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Items','clipboard-list-outline','Detalle de ventas']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas', Gastos:'Compras y gastos', Productos:'Productos', Clientes:'Clientes', Items:'Detalle de ventas' };
-let CLAVE = '', DATOS = null, MODO = '', VISTA = 'inicio', ORIGEN = 'inicio', estadoTocado = false;
+let PEDIDOS = [], BLOQUEO = '', CLAVE = '', DATOS = null, MODO = '', VISTA = 'inicio', ORIGEN = 'inicio', estadoTocado = false;
 const $ = id => document.getElementById(id);
 const fmt = n => '$ ' + Number(n || 0).toLocaleString('es-AR');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -129,7 +130,7 @@ async function entrar(clave) {
   try {
     await api('login'); guardada.set(clave);
     $('login').hidden = true; $('app').hidden = false;
-    $('nav').innerHTML = NAV.map(([v, i, t]) => `<a data-v="${v}">${i} ${t}</a>`).join('');
+    $('nav').innerHTML = NAV.map(([v, i, t]) => `<a data-v="${v}"><i class="mdi mdi-${i}"></i> ${t}</a>`).join('');
     ir('inicio');
   } catch (e) { CLAVE = ''; guardada.set(''); $('login').hidden = false; $('loginMsg').textContent = e.message; }
 }
@@ -139,14 +140,17 @@ $('salir').onclick = () => { guardada.set(''); location.reload(); };
 $('nav').onclick = e => { const a = e.target.closest('[data-v]'); if (a) ir(a.dataset.v); };
 $('burger').onclick = () => { $('menu').classList.add('abierto'); $('velo').classList.add('on'); };
 $('velo').onclick = () => { $('menu').classList.remove('abierto'); $('velo').classList.remove('on'); };
-document.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) abrirForm(b.dataset.f, b.dataset.cod); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (b) return abrirForm(b.dataset.f, b.dataset.cod);
+  const p = e.target.closest('[data-ped]'); if (p) editarPedido(p.dataset.ped);
+});
 
 function ir(v) {
   VISTA = v;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('tituloTop').textContent = v === 'inicio' ? 'GTG 3D' : TITULOS[v];
   $('menu').classList.remove('abierto'); $('velo').classList.remove('on');
-  v === 'inicio' ? vistaInicio() : vistaTabla(v);
+  v === 'inicio' ? vistaInicio() : v === 'Pedidos' ? vistaPedidos() : vistaTabla(v);
 }
 
 // ===== Inicio =====
@@ -161,8 +165,8 @@ async function vistaInicio() {
         <button class="btn" data-f="venta">+ Venta sin pedido</button>
         <button class="btn" data-f="compra">+ Nueva compra</button>
       </div>
-      <h2>Pedidos pendientes (${DATOS.pedidos.length})</h2>
-      ${DATOS.pedidos.map(p => `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span></div>
+      <h2>Pedidos pendientes (${pendientes().length})</h2>
+      ${pendientes().map(p => `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span></div>
         <div style="text-align:right"><span class="estado">${esc(p.estado)}</span><br><button class="btn" style="margin-top:8px" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Entregar</button></div></div>`).join('') || '<p class="suave">No hay pedidos pendientes.</p>'}`;
   } catch (e) { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -188,6 +192,63 @@ async function vistaTabla(nombre) {
   } catch (e) { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
+// ===== Pedidos (agrupados por estado) =====
+const yaCobrado = p => String(p.envio).toLowerCase() === 'entregado' && /^pagado/i.test(String(p.pago));
+const pendientes = () => DATOS.pedidos.filter(p => String(p.envio).toLowerCase() !== 'entregado');
+const iso = s => { const m = String(s).match(/^(\d+)\/(\d+)\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
+const pCard = p => `<div class="card pcard" data-ped="${esc(p.codigo)}" style="cursor:pointer"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${esc(p.fecha)} · ${fmt(p.total)}${p.pago ? ' · ' + esc(p.pago) : ''}</span></div><span class="estado">${esc(p.estado)}</span></div>`;
+
+function paginar(cont, btn, lista, render, n = 10) {
+  if (!lista.length) { cont.innerHTML = '<p class="suave sm">Sin pedidos.</p>'; btn.hidden = true; return; }
+  let k = 0;
+  const mas = () => { cont.insertAdjacentHTML('beforeend', lista.slice(k, k + n).map(render).join('')); k += n; btn.hidden = k >= lista.length; btn.textContent = `Ver más (${Math.max(lista.length - k, 0)})`; };
+  btn.onclick = mas; mas();
+}
+
+async function vistaPedidos(todos) {
+  $('main').innerHTML = '<p class="suave">Cargando...</p>';
+  try {
+    const t = await api('tabla', { nombre: 'Pedidos' });
+    PEDIDOS = t.filas.slice().reverse().map(r => { const v = r.valores; return { fila: r.fila, codigo: v[0], fecha: v[1], cliente: v[2], tel: v[3], detalle: v[4], total: v[5], estado: v[6], fenvio: v[7], envio: v[8], pago: v[11] }; });
+    const nuevo = '<button class="btn" data-f="pedido"><i class="mdi mdi-plus"></i> Nuevo pedido</button>';
+    if (todos) {
+      $('main').innerHTML = `<div class="barra"><h1>Todos los pedidos</h1><div>${nuevo}<button class="btn sec" id="agrupados">Volver</button></div></div>
+        <input id="buscar" class="buscar" placeholder="Buscar..."><div class="tabla"><table><thead><tr><th>Código</th><th>Fecha</th><th>Cliente</th><th>Detalle</th><th>Estado</th><th>Total</th><th>Pago</th><th>Envío</th></tr></thead><tbody id="filas"></tbody></table></div>`;
+      const dibujar = q => { $('filas').innerHTML = PEDIDOS.filter(p => !q || Object.values(p).join(' ').toLowerCase().includes(q)).map(p => `<tr data-ped="${esc(p.codigo)}" style="cursor:pointer"><td>${esc(p.codigo)}</td><td>${esc(p.fecha)}</td><td>${esc(p.cliente)}</td><td>${esc(p.detalle)}</td><td>${esc(p.estado)}</td><td>${fmt(p.total)}</td><td>${esc(p.pago)}</td><td>${esc(p.envio)}</td></tr>`).join(''); };
+      dibujar(''); $('buscar').oninput = e => dibujar(e.target.value.trim().toLowerCase()); $('agrupados').onclick = () => vistaPedidos();
+      return;
+    }
+    const grupos = [['En Fabricación', p => p.estado === 'En Fabricación'], ['En Empaquetado', p => p.estado === 'En Empaquetado'],
+                    ['Demorado', p => p.estado === 'Demorado'], ['Terminado sin entregar', p => p.estado === 'Terminado' && String(p.envio).toLowerCase() !== 'entregado']];
+    $('main').innerHTML = `<div class="barra"><h1>Pedidos</h1><div>${nuevo}</div></div>` +
+      grupos.map(([g, f], i) => `<h2>${g} (${PEDIDOS.filter(f).length})</h2><div id="g${i}"></div><button class="btn sec" id="m${i}" style="width:100%;margin-bottom:18px"></button>`).join('') +
+      '<button class="btn sec" id="todos" style="width:100%">Ver todos los pedidos</button>';
+    grupos.forEach(([g, f], i) => paginar($('g' + i), $('m' + i), PEDIDOS.filter(f), pCard));
+    $('todos').onclick = () => vistaPedidos(true);
+  } catch (e) { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+async function editarPedido(cod) {
+  const p = PEDIDOS.find(x => x.codigo === cod);
+  if (!p) return;
+  if (!DATOS) DATOS = await api('datos');
+  const opts = (lista, sel) => lista.map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x) || '(vacío)'}</option>`).join('');
+  $('main').innerHTML = `<div class="barra"><h1>Pedido ${esc(p.codigo)}</h1><button class="btn sec" id="cancelar">Cancelar</button></div>
+    <section class="card"><p><b>${esc(p.cliente)}</b> · ${esc(p.tel)}</p><p class="suave">${esc(p.detalle)}</p><p class="suave sm">Pedido del ${esc(p.fecha)} · Presupuesto ${fmt(p.total)}</p></section>
+    <section class="card">
+      <label>Estado del pedido<select id="eEstado">${opts(DATOS.estados, p.estado)}</select></label>
+      <label>Estado del envío<select id="eEnvio">${opts(['', ...DATOS.envios], p.envio)}</select></label>
+      <label>Fecha de envío<input id="eFecha" type="date" value="${iso(p.fenvio)}"></label>
+      <label>Pago del pedido<select id="ePago">${opts(['', ...DATOS.medios], p.pago)}</select></label></section>
+    <p id="msg" class="err"></p><button class="btn full" id="guardar">Guardar cambios</button>`;
+  $('cancelar').onclick = () => vistaPedidos();
+  $('guardar').onclick = async () => {
+    $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
+    try { await api('actualizarPedido', { codigo: cod, estado: $('eEstado').value, estadoEnvio: $('eEnvio').value, fechaEnvio: $('eFecha').value, pago: $('ePago').value }); DATOS = null; vistaPedidos(); }
+    catch (e) { $('msg').textContent = 'Error: ' + e.message; $('guardar').disabled = false; }
+  };
+}
+
 // ===== Formularios =====
 const T = {
   pedido:      ['Nuevo pedido', 'Fecha del pedido', 'Presupuesto', 'Guardar pedido'],
@@ -199,7 +260,7 @@ function htmlForm(m) {
   const t = T[m], vp = m === 'ventaPedido', ro = vp ? 'readonly' : '';
   return `<div class="barra"><h1>${t[0]}</h1><button class="btn sec" id="cancelar">Cancelar</button></div>
     ${vp ? `<section class="card"><label>Código del pedido<input id="codigo" list="lPed" autocomplete="off" placeholder="Elegí o escribí el código" style="text-transform:uppercase"></label>
-      <datalist id="lPed">${DATOS.pedidos.map(p => `<option value="${esc(p.codigo)}">${esc(p.cliente)} · ${esc(p.estado)}</option>`).join('')}</datalist><div id="tagPed" class="tag"></div></section>` : ''}
+      <datalist id="lPed">${DATOS.pedidos.filter(p => !yaCobrado(p)).map(p => `<option value="${esc(p.codigo)}">${esc(p.cliente)} · ${esc(p.estado)}</option>`).join('')}</datalist><div id="tagPed" class="tag"></div><div id="aviso"></div></section>` : ''}
     <section class="card"><div class="grid2">
       <label>Cliente<input id="cliente" list="lCli" autocomplete="off" placeholder="Nombre y apellido" ${ro}></label>
       <label>Teléfono<input id="tel" inputmode="tel" ${ro}></label></div>
@@ -211,13 +272,13 @@ function htmlForm(m) {
       <div class="total"><span>${t[2]}</span><b id="total">$ 0</b></div></section>
     ${m === 'pedido'
       ? `<section class="card"><h2>Estado del pedido</h2><select id="estado">${DATOS.estados.map(e => `<option>${esc(e)}</option>`).join('')}</select>
-         <p class="suave sm">Se sugiere "Para armar" si todos los productos tienen stock, y "En Fabricación" si no. Podés cambiarlo.</p></section>`
+         <p class="suave sm">Se sugiere "En Empaquetado" si todos los productos tienen stock, y "En Fabricación" si no. Podés cambiarlo.</p></section>`
       : `<section class="card"><h2>Pago</h2><div class="pagos">${DATOS.medios.map(x => `<label class="pill"><input type="radio" name="pago" value="${esc(x)}">${esc(x.replace('Tranferencia', 'Transferencia'))}</label>`).join('')}</div></section>`}
     <p id="msg" class="err"></p><button id="guardar" class="btn full" type="button">${t[3]}</button>`;
 }
 
 async function abrirForm(modo, cod) {
-  ORIGEN = VISTA; MODO = modo; estadoTocado = false;
+  ORIGEN = VISTA; MODO = modo; estadoTocado = false; BLOQUEO = '';
   $('main').innerHTML = '<p class="suave">Cargando...</p>';
   try { DATOS = await api('datos'); } catch (e) { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   if (modo === 'compra') return formCompra();
@@ -240,9 +301,20 @@ async function abrirForm(modo, cod) {
 
 async function cargarPedido() {
   const cod = $('codigo').value.trim().toUpperCase(), p = DATOS.pedidos.find(x => x.codigo === cod);
-  $('tagPed').textContent = '';
+  $('tagPed').textContent = ''; $('aviso').innerHTML = ''; BLOQUEO = '';
   if (!p) return;
   $('cliente').value = p.cliente; $('tel').value = p.telefono;
+  if (yaCobrado(p)) { BLOQUEO = 'Este pedido ya figura como pagado y entregado: no se puede cobrar de nuevo.'; $('tagPed').textContent = BLOQUEO; return; }
+  if (!DATOS.entregables.includes(p.estado)) {
+    BLOQUEO = `El pedido aún figura en "${p.estado}". Pasalo a Terminado para poder cobrarlo.`;
+    $('tagPed').textContent = BLOQUEO;
+    $('aviso').innerHTML = '<button class="btn" id="aTerminado" type="button">Cambiar a Terminado</button>';
+    $('aTerminado').onclick = async () => {
+      try { await api('actualizarPedido', { codigo: cod, estado: 'Terminado' }); p.estado = 'Terminado'; cargarPedido(); }
+      catch (e) { $('msg').textContent = e.message; }
+    };
+    return;
+  }
   $('tagPed').textContent = `Pedido de ${p.cliente} · ${p.estado} · presupuesto ${fmt(p.total)}`;
   try {
     const its = await api('itemsPedido', { codigo: cod });
@@ -266,10 +338,11 @@ function agregarLinea(it) {
   l.innerHTML = `<select class="sel">${opciones()}</select>
     <div class="otro" hidden><input class="nom" placeholder="Nombre del producto" style="margin-top:8px">
       <label class="chk"><input type="checkbox" class="gua" checked> Guardar en la lista de productos</label></div>
+    <label style="margin:8px 0 0">Color (opcional)<input class="col" placeholder="Ej: Blanco, Magenta, varios colores"></label>
     <div class="fila3">
       <label>Precio<input class="pre" type="number" min="0" step="any" inputmode="decimal"></label>
       <label>Cant.<input class="can" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
-      <div class="sub">$ 0</div><button class="x" type="button" title="Quitar">✕</button></div>`;
+      <div class="sub">$ 0</div><button class="x" type="button" title="Quitar"><i class="mdi mdi-close"></i></button></div>`;
   const q = s => l.querySelector(s);
   q('.sel').onchange = () => {
     const v = q('.sel').value;
@@ -284,14 +357,14 @@ function agregarLinea(it) {
     const i = DATOS.productos.findIndex(p => p.nombre.trim().toLowerCase() === String(it.nombre).trim().toLowerCase());
     if (i >= 0) q('.sel').value = i;
     else { q('.sel').value = 'otro'; q('.otro').hidden = false; q('.nom').value = it.nombre; q('.gua').checked = false; }
-    q('.pre').value = it.precio; q('.can').value = it.cantidad;
+    q('.pre').value = it.precio; q('.can').value = it.cantidad; q('.col').value = it.color || '';
   }
 }
 
 function sugerirEstado() {
   if (MODO !== 'pedido' || estadoTocado || !$('estado')) return;
   const v = [...document.querySelectorAll('.linea .sel')].map(s => s.value).filter(x => x !== '');
-  if (v.length) $('estado').value = v.every(x => x !== 'otro' && DATOS.productos[x].stock) ? 'Para armar' : 'En Fabricación';
+  if (v.length) $('estado').value = v.every(x => x !== 'otro' && DATOS.productos[x].stock) ? 'En Empaquetado' : 'En Fabricación';
 }
 
 function calcular() {
@@ -315,10 +388,11 @@ async function guardarForm() {
   const items = [...document.querySelectorAll('.linea')].map(l => {
     const v = l.querySelector('.sel').value, otro = v === 'otro';
     return { nombre: otro ? l.querySelector('.nom').value : (v === '' ? '' : DATOS.productos[v].nombre), esNuevo: otro,
-             guardar: l.querySelector('.gua').checked, precio: l.querySelector('.pre').value, cantidad: l.querySelector('.can').value };
+             guardar: l.querySelector('.gua').checked, color: l.querySelector('.col').value.trim(), precio: l.querySelector('.pre').value, cantidad: l.querySelector('.can').value };
   });
   const pago = document.querySelector('input[name=pago]:checked'), cod = MODO === 'ventaPedido' ? $('codigo').value.trim().toUpperCase() : '';
-  const err = MODO === 'ventaPedido' && !DATOS.pedidos.some(p => p.codigo === cod) ? 'Elegí un pedido de la lista.'
+  const err = MODO === 'ventaPedido' && BLOQUEO ? BLOQUEO
+    : MODO === 'ventaPedido' && !DATOS.pedidos.some(p => p.codigo === cod) ? 'Elegí un pedido de la lista.'
     : !$('cliente').value.trim() ? 'Falta el nombre del cliente.'
     : !$('fecha').value ? 'Falta la fecha.'
     : !items.every(i => i.nombre.trim() && i.precio !== '' && +i.cantidad > 0) ? 'Revisá los productos: nombre, precio y cantidad.'
