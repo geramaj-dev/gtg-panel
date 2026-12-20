@@ -140,7 +140,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycby9sEKsH-mTgCqy0VwKaBoH4j6uHJxX0dMUeXOgR8YwwbTvqo7IuzfJFhBgKmLfewXOTQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -580,7 +580,8 @@ async function vistaProductos() {
   cargando();
   try {
     const t = await api('tabla', { nombre: 'Productos' });
-    PRODS = t.filas.map(r => ({ fila: r.fila, nombre: r.valores[0], desc: r.valores[1], precio: r.valores[2], cat: r.valores[4], stock: r.valores[6] === true }));
+    const ix = n => t.titulos.findIndex(h => norm(h) === norm(n));
+    PRODS = t.filas.map(r => ({ fila: r.fila, nombre: r.valores[ix('NOMBRE')], desc: r.valores[ix('DESCRIPCIÓN')], precio: r.valores[ix('PRECIO')], cat: r.valores[ix('CATEGORÍA')], stock: r.valores[ix('STOCK')] === true }));
     $('main').innerHTML = cab('Productos', bt('np', '', 'plus', 'Nuevo producto')) + '<input id="buscar" class="buscar" placeholder="Buscar..."><div id="lp"></div>';
     const dib = q => { $('lp').innerHTML = PRODS.filter(p => !q || norm(p.nombre + ' ' + p.cat).includes(q)).map(p => `<div class="card pcard"><div><b>${esc(p.nombre)}</b><br><span class="suave sm">${esc(p.cat)} · ${fmt(p.precio)}</span></div><div style="text-align:right"><label class="chk" style="margin:0 0 6px"><input type="checkbox" data-stock="${p.fila}" ${p.stock ? 'checked' : ''}> Con stock</label>${bt('ep', p.fila, 'pencil-outline', '')}${bt('bp', p.fila, 'delete-outline', '')}</div></div>`).join('') || '<p class="suave">Sin productos.</p>'; };
     dib(''); $('buscar').oninput = e => dib(norm(e.target.value));
