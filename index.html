@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0f0f11">
+<meta name="theme-color" content="#100d1a">
 <title>GTG 3D · Panel</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="iconos/favicon.png">
@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
 <style>
-  :root { --fondo:#0f0f11; --panel:#18181b; --borde:#2a2a2f; --texto:#f2f2f4; --suave:#9a9aa4; --acento:#ef6a4c; --acento2:#f59e0b; --verde:#22c55e; --azul:#3b9eff; --rojo:#ef4444; --naranja:#f97316; }
+  :root { --fondo:#100d1a; --panel:#1a1528; --borde:#2c2442; --texto:#f1eefa; --suave:#9b93b5; --acento:#a78bfa; --boton:#7c4dff; --acento2:#f5d36b; --verde:#4ee0a8; --azul:#22c8ff; --rojo:#f58a8a; --naranja:#f8c6a0; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--fondo); color:var(--texto); font-family:'Figtree',system-ui,sans-serif; }
@@ -25,14 +25,14 @@
   input:focus, select:focus { outline:0; border-color:var(--acento); }
   button { font:inherit; cursor:pointer; }
   button:disabled { opacity:.5; cursor:wait; }
-  .btn { padding:10px 16px; background:var(--acento); color:#fff; border:0; border-radius:10px; font-weight:700; }
-  .btn.sec { background:#222226; color:var(--texto); border:1px solid var(--borde); }
+  .btn { padding:10px 16px; background:var(--boton); color:#fff; border:0; border-radius:10px; font-weight:700; }
+  .btn.sec { background:#241d38; color:var(--texto); border:1px solid var(--borde); }
   .btn.full { width:100%; padding:15px; font-size:1.05rem; }
   .centro { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; }
   .centro .card { width:100%; max-width:380px; }
 
   #app { display:flex; min-height:100vh; }
-  aside { width:240px; background:#131316; border-right:1px solid var(--borde); padding:18px 12px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; flex-shrink:0; }
+  aside { width:240px; background:#130f20; border-right:1px solid var(--borde); padding:18px 12px; position:sticky; top:0; height:100vh; display:flex; flex-direction:column; flex-shrink:0; }
   .marca { display:flex; align-items:center; gap:10px; font-weight:700; padding:2px 10px 18px; font-size:1.05rem; }
   .marca img { width:38px; height:auto; }
   .logo-login { display:block; margin:0 auto 10px; width:170px; max-width:60%; }
@@ -41,8 +41,8 @@
   nav { flex:1; }
   nav a { display:flex; align-items:center; gap:12px; padding:11px 12px; border-radius:10px; color:#d4d4da; cursor:pointer; margin-bottom:2px; font-weight:500; }
   nav a i { font-size:1.25rem; color:var(--suave); }
-  nav a:hover { background:#1e1e22; }
-  nav a.on { background:rgba(239,106,76,.14); color:var(--acento); }
+  nav a:hover { background:#221b36; }
+  nav a.on { background:rgba(167,139,250,.16); color:var(--acento); }
   nav a.on i { color:var(--acento); }
   .link { background:none; border:0; color:var(--suave); padding:10px; text-align:left; }
   .contenido { flex:1; min-width:0; }
@@ -55,7 +55,14 @@
   .acciones .btn { padding:18px; font-size:1rem; }
   .pcard { display:flex; justify-content:space-between; align-items:center; gap:10px; }
   .pcard b { color:var(--acento); letter-spacing:2px; }
-  .estado { font-size:.8rem; padding:3px 10px; border-radius:20px; background:rgba(245,158,11,.15); color:var(--acento2); }
+  .estado { font-size:.8rem; padding:3px 10px; border-radius:20px; background:rgba(245,211,107,.15); color:var(--acento2); }
+  .est { display:inline-block; font-size:.78rem; font-weight:600; padding:3px 10px; border-radius:99px; white-space:nowrap; }
+  .est.v { background:#b6e3a0; color:#1c4a0f; } .est.r { background:#f5b5b5; color:#7a1414; } .est.m { background:#d9c2f5; color:#4a1f7a; }
+  .est.o { background:#f8c6a0; color:#7a3510; } .est.b { background:#b5d6f5; color:#12406e; } .est.a { background:#f5e3a0; color:#6a4e08; } .est.n { background:#2c2442; color:var(--texto); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; } .chip { cursor:pointer; border:1px solid var(--borde); background:var(--panel); color:var(--texto); border-radius:99px; padding:5px 12px; font:inherit; font-size:.85rem; }
+  .chip.on { background:rgba(167,139,250,.2); border-color:var(--acento); color:var(--acento); }
+  .mp-marca { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-bottom:16px; }
+  .mp-marca .n { font-size:1.4rem; font-weight:700; color:var(--acento); }
 
   .buscar { margin:0 0 12px; }
   .tabla { overflow-x:auto; border:1px solid var(--borde); border-radius:12px; }
@@ -76,7 +83,7 @@
   .total b { font-size:1.7rem; color:var(--acento2); }
   .pagos { display:grid; gap:10px; }
   .pill { margin:0; padding:14px; text-align:center; border:1px solid var(--borde); border-radius:10px; cursor:pointer; color:var(--texto); font-size:1rem; text-transform:none; }
-  .pill:has(input:checked) { border-color:var(--acento); background:rgba(239,106,76,.14); }
+  .pill:has(input:checked) { border-color:var(--acento); background:rgba(167,139,250,.16); }
   .pill input { display:none; }
   .codigo { font-size:2.4rem; letter-spacing:5px; color:var(--acento); font-weight:700; text-align:center; margin:10px 0; }
 
@@ -96,7 +103,7 @@
   .saludo { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
   .saludo p { margin:4px 0 0; color:var(--suave); }
   .enlace { display:flex; align-items:center; gap:12px; padding:14px 16px; margin-bottom:16px; cursor:pointer; }
-  .enlace i:first-child { background:rgba(239,106,76,.14); color:var(--acento); border-radius:9px; width:36px; height:36px; display:grid; place-items:center; }
+  .enlace i:first-child { background:rgba(167,139,250,.16); color:var(--acento); border-radius:9px; width:36px; height:36px; display:grid; place-items:center; }
   .enlace span { flex:1; }
   .grid5 { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:16px; }
   .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:6px; }
@@ -140,11 +147,11 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
-const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
-const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
-let GASTOS = [], PRODS = [], CLIS = [], VENTAS = [], EDIT_ID = '', PEDIDOS = [], BLOQUEO = '', CLAVE = '', DATOS = null, MODO = '', VISTA = 'inicio', ORIGEN = 'inicio', estadoTocado = false;
+const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Materia prima'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
+const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Materia prima', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
+let GTIT = [], GASTOS = [], PRODS = [], CLIS = [], VENTAS = [], EDIT_ID = '', PEDIDOS = [], BLOQUEO = '', CLAVE = '', DATOS = null, MODO = '', VISTA = 'inicio', ORIGEN = 'inicio', estadoTocado = false;
 const $ = id => document.getElementById(id);
 const fmt = n => '$ ' + Number(n || 0).toLocaleString('es-AR');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -164,7 +171,7 @@ async function entrar(clave) {
   try {
     await api('login'); guardada.set(clave);
     $('login').hidden = true; $('app').hidden = false;
-    const SEC = { Pedidos:'Operaciones', Clientes:'Personas', Estadisticas:'Reportes y caja' };
+    const SEC = { Pedidos:'Operaciones', Materia:'Insumos', Clientes:'Personas', Estadisticas:'Reportes y caja' };
     $('nav').innerHTML = NAV.map(([v, i, t]) => (SEC[v] ? `<div class="seccion">${SEC[v]}</div>` : '') + `<a data-v="${v}"><i class="mdi mdi-${i}"></i> ${t}</a>`).join('');
     ir('inicio');
   } catch (e) { CLAVE = ''; guardada.set(''); $('login').hidden = false; $('loginMsg').textContent = e.message; }
@@ -191,7 +198,7 @@ function ir(v) {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('tituloTop').textContent = v === 'inicio' ? 'GTG 3D' : TITULOS[v];
   $('menu').classList.remove('abierto'); $('velo').classList.remove('on');
-  ({ inicio: vistaInicio, Pedidos: vistaPedidos, Ventas: vistaVentas, Gastos: vistaGastos, Productos: vistaProductos, Clientes: vistaClientes, Estadisticas: vistaStats, Resumen: vistaResumen })[v]();
+  ({ inicio: vistaInicio, Pedidos: vistaPedidos, Ventas: vistaVentas, Gastos: vistaGastos, Materia: vistaMateria, Productos: vistaProductos, Clientes: vistaClientes, Estadisticas: vistaStats, Resumen: vistaResumen })[v]();
 }
 
 // ===== Inicio =====
@@ -217,14 +224,14 @@ async function vistaInicio() {
       <p class="suave sm">Resumen de hoy.</p>
       <div class="grid5">
         ${kt('Ventas de hoy', 'cash', 'var(--verde)', fmt(totalHoy), `${vh.length} ${vh.length === 1 ? 'venta realizada' : 'ventas realizadas'}`, 'Ventas')}
-        ${kt('Pedidos en fabricación', 'printer-3d', 'var(--azul)', cuenta('En Fabricación'), `${cuenta('Demorado')} demorados`, 'Pedidos')}
-        ${kt('Listos para entregar', 'package-variant-closed', 'var(--naranja)', porEntregar, 'En empaquetado o terminados', 'Pedidos')}
+        ${kt('Pedidos en fabricación', 'printer-3d', 'var(--acento)', cuenta('En Fabricación'), `${cuenta('Demorado')} demorados`, 'Pedidos')}
+        ${kt('Listos para entregar', 'package-variant-closed', 'var(--azul)', porEntregar, 'En empaquetado o terminados', 'Pedidos')}
         ${kt('Por cobrar', 'wallet-outline', 'var(--acento2)', fmt(porCobrar), 'Pedidos sin pagar ni entregar')}
         ${kt('Saldo de caja', 'scale-balance', saldo < 0 ? 'var(--rojo)' : 'var(--verde)', fmt(saldo), 'Resumen de amortización', 'Resumen')}
       </div>
       <h2>Pedidos pendientes (${pend.length})</h2>
       ${pend.map(p => `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span></div>
-        <div style="text-align:right"><span class="estado">${esc(p.estado)}</span><br><button class="btn" style="margin-top:8px" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Entregar</button></div></div>`).join('') || '<p class="suave">No hay pedidos pendientes.</p>'}`;
+        <div style="text-align:right">${pill(p.estado)}<br><button class="btn" style="margin-top:8px" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Entregar</button></div></div>`).join('') || '<p class="suave">No hay pedidos pendientes.</p>'}`;
   } catch (e) { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
@@ -253,7 +260,7 @@ async function vistaTabla(nombre) {
 const yaCobrado = p => String(p.envio).toLowerCase() === 'entregado' && /^pagado/i.test(String(p.pago));
 const pendientes = () => DATOS.pedidos.filter(p => String(p.envio).toLowerCase() !== 'entregado');
 const iso = s => { const m = String(s).match(/^(\d+)\/(\d+)\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
-const pCard = p => `<div class="card pcard" data-ped="${esc(p.codigo)}" style="cursor:pointer"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${esc(p.fecha)} · ${fmt(p.total)}${p.pago ? ' · ' + esc(p.pago) : ''}</span></div><span class="estado">${esc(p.estado)}</span></div>`;
+const pCard = p => `<div class="card pcard" data-ped="${esc(p.codigo)}" style="cursor:pointer"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${esc(p.fecha)} · ${fmt(p.total)}${p.pago ? ' · ' + esc(p.pago) : ''}</span></div>${pill(p.estado)}</div>`;
 
 function paginar(cont, btn, lista, render, n = 10) {
   if (!lista.length) { cont.innerHTML = '<p class="suave sm">Sin registros.</p>'; btn.hidden = true; return; }
@@ -271,7 +278,7 @@ async function vistaPedidos(todos) {
     if (todos) {
       $('main').innerHTML = `<div class="barra"><h1>Todos los pedidos</h1><div>${nuevo}<button class="btn sec" id="agrupados">Volver</button></div></div>
         <input id="buscar" class="buscar" placeholder="Buscar..."><div class="tabla"><table><thead><tr><th>Código</th><th>Fecha</th><th>Cliente</th><th>Detalle</th><th>Estado</th><th>Total</th><th>Pago</th><th>Envío</th></tr></thead><tbody id="filas"></tbody></table></div>`;
-      const dibujar = q => { $('filas').innerHTML = PEDIDOS.filter(p => !q || Object.values(p).join(' ').toLowerCase().includes(q)).map(p => `<tr data-ped="${esc(p.codigo)}" style="cursor:pointer"><td>${esc(p.codigo)}</td><td>${esc(p.fecha)}</td><td>${esc(p.cliente)}</td><td>${esc(p.detalle)}</td><td>${esc(p.estado)}</td><td>${fmt(p.total)}</td><td>${esc(p.pago)}</td><td>${esc(p.envio)}</td></tr>`).join(''); };
+      const dibujar = q => { $('filas').innerHTML = PEDIDOS.filter(p => !q || Object.values(p).join(' ').toLowerCase().includes(q)).map(p => `<tr data-ped="${esc(p.codigo)}" style="cursor:pointer"><td>${esc(p.codigo)}</td><td>${esc(p.fecha)}</td><td>${esc(p.cliente)}</td><td>${esc(p.detalle)}</td><td>${pill(p.estado)}</td><td>${fmt(p.total)}</td><td>${pill(p.pago)}</td><td>${pill(p.envio)}</td></tr>`).join(''); };
       dibujar(''); $('buscar').oninput = e => dibujar(e.target.value.trim().toLowerCase()); $('agrupados').onclick = () => vistaPedidos();
       return;
     }
@@ -481,18 +488,31 @@ function formCompra(g) {
       <div class="grid2"><label>Cantidad comprada<input id="cant" type="number" min="0" step="any" inputmode="decimal"></label>
         <label>Unidad<input id="uni" list="lUni" autocomplete="off"></label></div>
       <label>Costo total<input id="costo" type="number" min="0" step="any" inputmode="decimal"></label>
+      <div id="bloqueMP" hidden><h2 style="margin-top:6px">Filamento</h2>
+        ${gl.tieneFilamento ? '' : '<p class="err">Falta crear las columnas Marca, Material y Color en la pestaña Gastos_Insumos (fila 1).</p>'}
+        <div class="grid2"><label>Marca<input id="marca" list="lMarca" autocomplete="off" placeholder="Elegí o escribí una nueva"></label>
+          <label>Material<input id="mat" list="lMat" autocomplete="off" placeholder="PLA, PETG..."></label></div>
+        <label>Color<input id="color" list="lColor" autocomplete="off" placeholder="Elegí o escribí uno nuevo"></label>
+        <p class="suave sm">Si escribís una marca, material o color que no está en la lista, se agrega solo a las opciones.</p></div>
+      ${lista('lMarca', gl.marcas || [])}${lista('lMat', gl.materiales || [])}${lista('lColor', gl.colores || [])}
       ${lista('lTipo', gl.tipos)}${lista('lCat', gl.categorias)}${lista('lUni', gl.unidades)}
       <p class="suave sm">Elegí de la lista o escribí igual que en tus listas del Sheets. El costo unitario se calcula solo en la planilla.</p></section>
     <p id="msg" class="err"></p><button id="guardar" class="btn full" type="button">Guardar compra</button>`;
   $('fecha').value = DATOS.hoy;
+  const mp = () => { $('bloqueMP').hidden = norm($('cat').value) !== 'materia prima'; };
+  $('cat').addEventListener('input', mp); $('cat').addEventListener('change', mp);
+  if (g) { const ix = n => GTIT.findIndex(h => norm(h) === norm(n)); ['marca', 'mat', 'color'].forEach((id, k) => { const i = ix(['Marca', 'Material', 'Color'][k]); if (i >= 0) $(id).value = g.v[i] || ''; }); }
   if (g) { $('fecha').value = iso(g.v[0]); $('tipo').value = g.v[1]; $('cat').value = g.v[2]; $('desc').value = g.v[3]; $('cant').value = g.v[4]; $('uni').value = g.v[5]; $('costo').value = g.v[6]; }
+  mp();
   $('cancelar').onclick = () => ir(ORIGEN);
   $('guardar').onclick = async () => {
     const d = { fila: g ? g.fila : undefined, fecha: $('fecha').value, tipo: $('tipo').value, categoria: $('cat').value, descripcion: $('desc').value,
-                cantidad: $('cant').value, unidad: $('uni').value, costoTotal: $('costo').value };
+                cantidad: $('cant').value, unidad: $('uni').value, costoTotal: $('costo').value,
+                marca: $('marca').value, material: $('mat').value, color: $('color').value };
     if (!d.fecha || !d.tipo.trim() || !d.categoria.trim() || !d.descripcion.trim() || !d.unidad.trim() || !(+d.cantidad > 0) || d.costoTotal === '') {
       $('msg').textContent = 'Completá todos los campos.'; return;
     }
+    if (norm(d.categoria) === 'materia prima' && (!d.marca.trim() || !d.material.trim() || !d.color.trim())) { $('msg').textContent = 'En Materia Prima completá marca, material y color.'; return; }
     $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
     try { await api('guardarGasto', d); listo('Compra guardada', '✓', d.descripcion, 'Costo total', +d.costoTotal); }
     catch (e) { $('msg').textContent = 'Error: ' + e.message; $('guardar').disabled = false; }
@@ -505,8 +525,11 @@ const cab = (t, b = '') => `<div class="barra"><h1>${t}</h1><div>${b}</div></div
 const bt = (act, id, ico, txt) => `<button class="btn sec" data-act="${act}" data-id="${esc(id ?? '')}"><i class="mdi mdi-${ico}"></i> ${txt}</button>`;
 const cargando = () => { $('main').innerHTML = '<p class="suave">Cargando...</p>'; };
 const falla = e => { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; };
+const pill = t => { const x = norm(t || ''); if (!x) return '';
+  const c = /fabricacion|en proceso/.test(x) ? 'b' : /demorado/.test(x) ? 'r' : /empaquetado|en camino/.test(x) ? 'a' : /terminado|entregado|efectivo|abonado/.test(x) ? 'v' : /transferencia|tranferencia/.test(x) ? 'm' : /paga en entrega/.test(x) ? 'o' : 'n';
+  return `<span class="est ${c}">${esc(pagoTxt(t))}</span>`; };
 const pagoTxt = s => String(s).replace('Tranferencia', 'Transferencia');
-const COLORES = ['#22c55e', '#f97316', '#ef4444', '#3b9eff', '#f59e0b', '#a78bfa', '#14b8a6', '#8b8b94'];
+const COLORES = ['#a78bfa', '#22c8ff', '#4ee0a8', '#f5d36b', '#f58a8a', '#7c4dff', '#14b8a6', '#8b8b94'];
 const suma = (lista, kf, vf) => { const m = {}; lista.forEach(x => { const k = kf(x); m[k] = (m[k] || 0) + vf(x); }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
 const topN = (arr, n) => arr.length > n ? [...arr.slice(0, n), ['Otros', arr.slice(n).reduce((s, x) => s + x[1], 0)]] : arr;
 
@@ -569,11 +592,60 @@ async function vistaGastos() {
   cargando();
   try {
     const t = await api('tabla', { nombre: 'Gastos' });
-    GASTOS = t.filas.slice().reverse().map(r => ({ fila: r.fila, v: r.valores }));
+    GTIT = t.titulos; GASTOS = t.filas.slice().reverse().map(r => ({ fila: r.fila, v: r.valores }));
     $('main').innerHTML = cab('Compras y gastos', '<button class="btn" data-f="compra">+ Nueva compra</button>') + '<div id="lg"></div><button class="btn sec" id="mg" style="width:100%"></button>';
-    paginar($('lg'), $('mg'), GASTOS, g => `<div class="card pcard"><div><b>${esc(g.v[3])}</b><br><span class="suave sm">${esc(g.v[0])} · ${esc(g.v[1])} · ${esc(g.v[2])} · ${esc(g.v[4])} ${esc(g.v[5])}</span></div><div style="text-align:right"><b style="color:var(--acento2)">${fmt(g.v[6])}</b><br>${bt('eg', g.fila, 'pencil-outline', '')}${bt('bg', g.fila, 'delete-outline', '')}</div></div>`);
+    paginar($('lg'), $('mg'), GASTOS, g => `<div class="card pcard"><div><b>${esc(g.v[3])}</b><br><span class="suave sm">${esc(g.v[0])} · ${esc(g.v[1])} · ${esc(g.v[2])} · ${esc(g.v[4])} ${esc(g.v[5])}</span>${fil(g.v)}</div><div style="text-align:right"><b style="color:var(--acento2)">${fmt(g.v[6])}</b><br>${bt('eg', g.fila, 'pencil-outline', '')}${bt('bg', g.fila, 'delete-outline', '')}</div></div>`);
   } catch (e) { falla(e); }
 }
+
+const fil = v => { const ix = n => GTIT.findIndex(h => norm(h) === norm(n)), x = ['Marca', 'Material', 'Color'].map(n => ix(n) >= 0 ? String(v[ix(n)] || '').trim() : '').filter(Boolean);
+  return x.length ? `<br><span class="sm" style="color:var(--acento)">${x.map(esc).join(' · ')}</span>` : ''; };
+
+// ===== Materia prima =====
+const numF = n => Number(n) || 0, fechaN = s => { const m = String(s).match(/(\d+)\/(\d+)\/(\d+)/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
+let MP = [], MPF = { mat: '', marca: '', q: '' };
+async function vistaMateria() {
+  cargando();
+  try {
+    const t = await api('tabla', { nombre: 'Gastos' }); GTIT = t.titulos;
+    const ix = n => GTIT.findIndex(h => norm(h) === norm(n));
+    const [iF, iC, iD, iQ, iU, iT, iMa, iMt, iCo] = ['Fecha', 'Categoría', 'Descripción', 'Cantidad Comprada', 'Unidad', 'Costo Total', 'Marca', 'Material', 'Color'].map(ix);
+    MP = t.filas.filter(r => norm(r.valores[iC]) === 'materia prima').map(r => { const v = r.valores; return {
+      fila: r.fila, fecha: v[iF], f: fechaN(v[iF]), desc: String(v[iD]), cant: numF(v[iQ]), uni: String(v[iU] || ''), costo: numF(v[iT]),
+      marca: iMa >= 0 ? String(v[iMa] || '').trim() : '', mat: iMt >= 0 ? String(v[iMt] || '').trim() : '', color: iCo >= 0 ? String(v[iCo] || '').trim() : '' }; });
+    MPF = { mat: '', marca: '', q: '' }; dibujarMateria();
+  } catch (e) { falla(e); }
+}
+function agrupaMP(lista, kf) {
+  const m = {};
+  lista.forEach(c => { const k = kf(c); (m[k] = m[k] || []).push(c); });
+  return Object.entries(m).map(([k, cs]) => {
+    cs.sort((a, b) => a.f - b.f || a.fila - b.fila);
+    const ult = cs[cs.length - 1], mismas = cs.filter(c => c.uni === ult.uni && c.cant > 0);
+    const cant = {}; cs.forEach(c => { cant[c.uni || 'u.'] = (cant[c.uni || 'u.'] || 0) + c.cant; });
+    const totC = mismas.reduce((s, c) => s + c.cant, 0);
+    return { k, cs, ult, compras: cs.length, cantTxt: Object.entries(cant).map(([u, n]) => `${+n.toFixed(2)} ${u}`).join(' + '), gasto: cs.reduce((s, c) => s + c.costo, 0),
+             ultimo: ult.cant > 0 ? ult.costo / ult.cant : 0, prom: totC > 0 ? mismas.reduce((s, c) => s + c.costo, 0) / totC : 0, uni: ult.uni };
+  });
+}
+function dibujarMateria() {
+  const sin = MP.filter(c => !c.marca || !c.mat || !c.color), ok = MP.filter(c => c.marca && c.mat && c.color);
+  const mats = [...new Set(ok.map(c => c.mat))].sort(), marcas = [...new Set(ok.map(c => c.marca))].sort();
+  const q = norm(MPF.q), vis = ok.filter(c => (!MPF.mat || c.mat === MPF.mat) && (!MPF.marca || c.marca === MPF.marca) && (!q || norm(c.marca + ' ' + c.mat + ' ' + c.color).includes(q)));
+  const porMarca = agrupaMP(vis, c => c.marca).sort((a, b) => b.gasto - a.gasto);
+  const det = agrupaMP(vis, c => [c.marca, c.mat, c.color].join('|')).sort((a, b) => a.k.localeCompare(b.k));
+  const chips = (lst, campo, todos) => `<div class="chips"><button class="chip ${MPF[campo] ? '' : 'on'}" data-mpf="${campo}" data-val="">${todos}</button>${lst.map(x => `<button class="chip ${MPF[campo] === x ? 'on' : ''}" data-mpf="${campo}" data-val="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+  $('main').innerHTML = cab('Materia prima', '<button class="btn" data-f="compra">+ Nueva compra</button>') +
+    (sin.length ? `<div class="card" style="border-color:var(--acento2)"><b style="color:var(--acento2)">${sin.length} compra${sin.length > 1 ? 's' : ''} de materia prima sin marca, material o color.</b><br><span class="suave sm">No se cuentan abajo. Completalas desde Compras y gastos (lápiz): ${sin.slice(-5).map(c => esc(c.desc)).join(' · ')}${sin.length > 5 ? ' ...' : ''}</span><br><button class="btn sec" style="margin-top:8px" data-ir="Gastos">Ir a Compras y gastos</button></div>` : '') +
+    `<input id="buscar" class="buscar" placeholder="Buscar marca, material o color..." value="${esc(MPF.q)}">` + chips(mats, 'mat', 'Todos los materiales') + chips(marcas, 'marca', 'Todas las marcas') +
+    `<h2>Por marca</h2><div class="mp-marca">${porMarca.map(m => `<div class="card" style="margin:0"><div class="suave sm">${esc(m.k)}</div><div class="n">${esc(m.cantTxt)}</div>
+        <div class="sm">Último: <b>${fmt(m.ultimo)}</b> · Promedio: <b>${fmt(m.prom)}</b> <span class="suave">por ${esc(m.uni || 'unidad')}</span></div><div class="suave sm">${m.compras} compra${m.compras > 1 ? 's' : ''} · gastado ${fmt(m.gasto)}</div></div>`).join('') || '<p class="suave">No hay compras con esos filtros.</p>'}</div>
+     <h2>Detalle por material y color</h2>` +
+    det.map(d => { const [ma, mt, co] = d.k.split('|'); return `<div class="card pcard"><div><b>${esc(ma)}</b> <span class="est ${/petg/i.test(mt) ? 'b' : 'm'}">${esc(mt)}</span> <b>${esc(co)}</b><br><span class="suave sm">${esc(d.cantTxt)} · ${d.compras} compra${d.compras > 1 ? 's' : ''} · última ${esc(d.ult.fecha)}</span></div>
+        <div style="text-align:right"><div class="sm">Último <b style="color:var(--acento2)">${fmt(d.ultimo)}</b></div><div class="sm">Promedio <b>${fmt(d.prom)}</b></div></div></div>`; }).join('');
+  $('buscar').oninput = e => { MPF.q = e.target.value; const pos = e.target.selectionStart; dibujarMateria(); const b = $('buscar'); b.focus(); b.setSelectionRange(pos, pos); };
+}
+document.addEventListener('click', e => { const c = e.target.closest('[data-mpf]'); if (c) { MPF[c.dataset.mpf] = c.dataset.val; dibujarMateria(); } });
 
 // ===== Productos =====
 async function vistaProductos() {
