@@ -147,10 +147,10 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
-const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Materia prima'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
-const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Materia prima', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
+const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
+const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
 let GTIT = [], GASTOS = [], PRODS = [], CLIS = [], VENTAS = [], EDIT_ID = '', PEDIDOS = [], BLOQUEO = '', CLAVE = '', DATOS = null, MODO = '', VISTA = 'inicio', ORIGEN = 'inicio', estadoTocado = false;
 const $ = id => document.getElementById(id);
 const fmt = n => '$ ' + Number(n || 0).toLocaleString('es-AR');
@@ -346,6 +346,7 @@ async function abrirForm(modo, cod) {
   $('main').innerHTML = '<p class="suave">Cargando...</p>';
   try { DATOS = await api('datos'); } catch (e) { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   if (modo === 'compra') return formCompra();
+  if (modo === 'filamento') return formCompra(null, true);
   $('main').innerHTML = htmlForm(modo);
   $('fecha').value = DATOS.hoy;
   $('cancelar').onclick = () => ir(ORIGEN);
@@ -478,9 +479,9 @@ async function guardarForm() {
 }
 
 // ===== Compra de materiales / gastos =====
-function formCompra(g) {
+function formCompra(g, fil) {
   const gl = DATOS.gastos, lista = (id, a) => `<datalist id="${id}">${a.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
-  $('main').innerHTML = `<div class="barra"><h1>${g ? 'Editar' : 'Nueva'} compra o gasto</h1><button class="btn sec" id="cancelar">Cancelar</button></div>
+  $('main').innerHTML = `<div class="barra"><h1>${g ? 'Editar' : 'Nuevo'} ${fil ? 'filamento' : 'compra o gasto'}</h1><button class="btn sec" id="cancelar">Cancelar</button></div>
     <section class="card"><label>Fecha<input id="fecha" type="date"></label>
       <div class="grid2"><label>Tipo de gasto<input id="tipo" list="lTipo" autocomplete="off"></label>
         <label>Categoría<input id="cat" list="lCat" autocomplete="off"></label></div>
@@ -497,12 +498,13 @@ function formCompra(g) {
       ${lista('lMarca', gl.marcas || [])}${lista('lMat', gl.materiales || [])}${lista('lColor', gl.colores || [])}
       ${lista('lTipo', gl.tipos)}${lista('lCat', gl.categorias)}${lista('lUni', gl.unidades)}
       <p class="suave sm">Elegí de la lista o escribí igual que en tus listas del Sheets. El costo unitario se calcula solo en la planilla.</p></section>
-    <p id="msg" class="err"></p><button id="guardar" class="btn full" type="button">Guardar compra</button>`;
+    <p id="msg" class="err"></p><button id="guardar" class="btn full" type="button">${fil ? 'Guardar filamento' : 'Guardar compra'}</button>`;
   $('fecha').value = DATOS.hoy;
-  const mp = () => { $('bloqueMP').hidden = norm($('cat').value) !== 'materia prima'; };
+  const mp = () => { $('bloqueMP').hidden = !esFil($('cat').value); };
   $('cat').addEventListener('input', mp); $('cat').addEventListener('change', mp);
   if (g) { const ix = n => GTIT.findIndex(h => norm(h) === norm(n)); ['marca', 'mat', 'color'].forEach((id, k) => { const i = ix(['Marca', 'Material', 'Color'][k]); if (i >= 0) $(id).value = g.v[i] || ''; }); }
   if (g) { $('fecha').value = iso(g.v[0]); $('tipo').value = g.v[1]; $('cat').value = g.v[2]; $('desc').value = g.v[3]; $('cant').value = g.v[4]; $('uni').value = g.v[5]; $('costo').value = g.v[6]; }
+  if (fil) { $('cat').value = gl.categorias.find(esFil) || 'Filamentos'; $('tipo').value = gl.tipos.find(t => norm(t) === 'insumo variable') || gl.tipos[0] || ''; $('uni').value = gl.unidades.find(u => norm(u) === 'unidad') || ''; $('desc').placeholder = 'Ej: Toolbox PLA Negro'; }
   mp();
   $('cancelar').onclick = () => ir(ORIGEN);
   $('guardar').onclick = async () => {
@@ -512,9 +514,9 @@ function formCompra(g) {
     if (!d.fecha || !d.tipo.trim() || !d.categoria.trim() || !d.descripcion.trim() || !d.unidad.trim() || !(+d.cantidad > 0) || d.costoTotal === '') {
       $('msg').textContent = 'Completá todos los campos.'; return;
     }
-    if (norm(d.categoria) === 'materia prima' && (!d.marca.trim() || !d.material.trim() || !d.color.trim())) { $('msg').textContent = 'En Materia Prima completá marca, material y color.'; return; }
+    if (esFil(d.categoria) && (!d.marca.trim() || !d.material.trim() || !d.color.trim())) { $('msg').textContent = 'En filamentos completá marca, material y color.'; return; }
     $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
-    try { await api('guardarGasto', d); listo('Compra guardada', '✓', d.descripcion, 'Costo total', +d.costoTotal); }
+    try { await api('guardarGasto', d); listo(fil ? 'Filamento guardado' : 'Compra guardada', '✓', d.descripcion, 'Costo total', +d.costoTotal); }
     catch (e) { $('msg').textContent = 'Error: ' + e.message; $('guardar').disabled = false; }
   };
 }
@@ -601,7 +603,8 @@ async function vistaGastos() {
 const fil = v => { const ix = n => GTIT.findIndex(h => norm(h) === norm(n)), x = ['Marca', 'Material', 'Color'].map(n => ix(n) >= 0 ? String(v[ix(n)] || '').trim() : '').filter(Boolean);
   return x.length ? `<br><span class="sm" style="color:var(--acento)">${x.map(esc).join(' · ')}</span>` : ''; };
 
-// ===== Materia prima =====
+// ===== Filamentos =====
+const esFil = c => ['materia prima', 'filamento', 'filamentos'].includes(norm(c));
 const numF = n => Number(n) || 0, fechaN = s => { const m = String(s).match(/(\d+)\/(\d+)\/(\d+)/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
 let MP = [], MPF = { mat: '', marca: '', q: '' };
 async function vistaMateria() {
@@ -610,7 +613,7 @@ async function vistaMateria() {
     const t = await api('tabla', { nombre: 'Gastos' }); GTIT = t.titulos;
     const ix = n => GTIT.findIndex(h => norm(h) === norm(n));
     const [iF, iC, iD, iQ, iU, iT, iMa, iMt, iCo] = ['Fecha', 'Categoría', 'Descripción', 'Cantidad Comprada', 'Unidad', 'Costo Total', 'Marca', 'Material', 'Color'].map(ix);
-    MP = t.filas.filter(r => norm(r.valores[iC]) === 'materia prima').map(r => { const v = r.valores; return {
+    MP = t.filas.filter(r => esFil(r.valores[iC])).map(r => { const v = r.valores; return {
       fila: r.fila, fecha: v[iF], f: fechaN(v[iF]), desc: String(v[iD]), cant: numF(v[iQ]), uni: String(v[iU] || ''), costo: numF(v[iT]),
       marca: iMa >= 0 ? String(v[iMa] || '').trim() : '', mat: iMt >= 0 ? String(v[iMt] || '').trim() : '', color: iCo >= 0 ? String(v[iCo] || '').trim() : '' }; });
     MPF = { mat: '', marca: '', q: '' }; dibujarMateria();
@@ -635,8 +638,8 @@ function dibujarMateria() {
   const porMarca = agrupaMP(vis, c => c.marca).sort((a, b) => b.gasto - a.gasto);
   const det = agrupaMP(vis, c => [c.marca, c.mat, c.color].join('|')).sort((a, b) => a.k.localeCompare(b.k));
   const chips = (lst, campo, todos) => `<div class="chips"><button class="chip ${MPF[campo] ? '' : 'on'}" data-mpf="${campo}" data-val="">${todos}</button>${lst.map(x => `<button class="chip ${MPF[campo] === x ? 'on' : ''}" data-mpf="${campo}" data-val="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
-  $('main').innerHTML = cab('Materia prima', '<button class="btn" data-f="compra">+ Nueva compra</button>') +
-    (sin.length ? `<div class="card" style="border-color:var(--acento2)"><b style="color:var(--acento2)">${sin.length} compra${sin.length > 1 ? 's' : ''} de materia prima sin marca, material o color.</b><br><span class="suave sm">No se cuentan abajo. Completalas desde Compras y gastos (lápiz): ${sin.slice(-5).map(c => esc(c.desc)).join(' · ')}${sin.length > 5 ? ' ...' : ''}</span><br><button class="btn sec" style="margin-top:8px" data-ir="Gastos">Ir a Compras y gastos</button></div>` : '') +
+  $('main').innerHTML = cab('Filamentos', '<button class="btn" data-f="filamento">+ Nuevo filamento</button>') +
+    (sin.length ? `<div class="card" style="border-color:var(--acento2)"><b style="color:var(--acento2)">${sin.length} compra${sin.length > 1 ? 's' : ''} de filamentos sin marca, material o color.</b><br><span class="suave sm">No se cuentan abajo. Completalas desde Compras y gastos (lápiz): ${sin.slice(-5).map(c => esc(c.desc)).join(' · ')}${sin.length > 5 ? ' ...' : ''}</span><br><button class="btn sec" style="margin-top:8px" data-ir="Gastos">Ir a Compras y gastos</button></div>` : '') +
     `<input id="buscar" class="buscar" placeholder="Buscar marca, material o color..." value="${esc(MPF.q)}">` + chips(mats, 'mat', 'Todos los materiales') + chips(marcas, 'marca', 'Todas las marcas') +
     `<h2>Por marca</h2><div class="mp-marca">${porMarca.map(m => `<div class="card" style="margin:0"><div class="suave sm">${esc(m.k)}</div><div class="n">${esc(m.cantTxt)}</div>
         <div class="sm">Último: <b>${fmt(m.ultimo)}</b> · Promedio: <b>${fmt(m.prom)}</b> <span class="suave">por ${esc(m.uni || 'unidad')}</span></div><div class="suave sm">${m.compras} compra${m.compras > 1 ? 's' : ''} · gastado ${fmt(m.gasto)}</div></div>`).join('') || '<p class="suave">No hay compras con esos filtros.</p>'}</div>
