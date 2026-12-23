@@ -61,6 +61,13 @@
   .est.o { background:#f8c6a0; color:#7a3510; } .est.b { background:#b5d6f5; color:#12406e; } .est.a { background:#f5e3a0; color:#6a4e08; } .est.n { background:#2c2442; color:var(--texto); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; } .chip { cursor:pointer; border:1px solid var(--borde); background:var(--panel); color:var(--texto); border-radius:99px; padding:5px 12px; font:inherit; font-size:.85rem; }
   .chip.on { background:rgba(167,139,250,.2); border-color:var(--acento); color:var(--acento); }
+  .colores { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:10px; margin-bottom:16px; }
+  .kcol { cursor:pointer; } .kcol:active { transform:scale(.98); } .kcol.sin { opacity:.6; }
+  .kcol .pt { width:40px; height:40px; border-radius:50%; border:2px solid rgba(255,255,255,.28); flex-shrink:0; }
+  .kcol .num small { font-size:.85rem; font-weight:500; color:var(--suave); }
+  .spools { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .spool { cursor:pointer; border:1px solid var(--borde); background:var(--fondo); color:var(--texto); border-radius:12px; padding:8px 12px; font:inherit; font-size:.85rem; display:flex; align-items:center; gap:6px; }
+  .spool.st { border-color:var(--verde); color:var(--verde); } .spool.fin { color:var(--suave); text-decoration:line-through; }
   .mp-marca { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-bottom:16px; }
   .mp-marca .n { font-size:1.4rem; font-weight:700; color:var(--acento); }
 
@@ -147,7 +154,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -635,16 +642,25 @@ const fil = v => { const ix = n => GTIT.findIndex(h => norm(h) === norm(n)), x =
 // ===== Filamentos =====
 const esFil = c => ['materia prima', 'filamento', 'filamentos'].includes(norm(c));
 const numF = n => Number(n) || 0, fechaN = s => { const m = String(s).match(/(\d+)\/(\d+)\/(\d+)/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
-let MP = [], MPF = { mat: '', marca: '', q: '' };
+let MP = [], MPF = { mat: '', marca: '', q: '' }, MPC = '';
+// Carretes de una compra: unidad en g/kg = 1 por compra; otra unidad = cantidad comprada (misma regla que la API)
+const carretesDe = (cant, uni) => ['g', 'gr', 'grs', 'gramo', 'gramos', 'kg', 'kgs', 'kilo', 'kilos'].includes(norm(uni || '')) ? 1 : Math.max(1, Math.round(cant || 0));
+const TONOS = { blanco: '#f4f4f5', negro: '#1a1a1a', rojo: '#e53935', verde: '#43a047', amarillo: '#fdd835', azul: '#1e88e5', magenta: '#d81b60', naranja: '#fb8c00', gris: '#9e9e9e', celeste: '#4fc3f7', violeta: '#8e24aa', rosa: '#f48fb1', marron: '#6d4c41', dorado: '#d4af37', plateado: '#c0c0c0', transparente: '#cfd8dc' };
+function fondoColor(nombre) {
+  const t = norm(nombre).split(/\s*[-\/+y,]\s*/).map(x => TONOS[x]).filter(Boolean);
+  return t.length > 1 ? `linear-gradient(135deg, ${t.join(', ')})` : (t[0] || '#8b86a0');
+}
 async function vistaMateria() {
   cargando();
   try {
     const t = await api('tabla', { nombre: 'Gastos' }); GTIT = t.titulos;
     const ix = n => GTIT.findIndex(h => norm(h) === norm(n));
-    const [iF, iC, iD, iQ, iU, iT, iMa, iMt, iCo] = ['Fecha', 'Categoría', 'Descripción', 'Cantidad Comprada', 'Unidad', 'Costo Total', 'Marca', 'Material', 'Color'].map(ix);
+    const [iF, iC, iD, iQ, iU, iT, iMa, iMt, iCo, iTe] = ['Fecha', 'Categoría', 'Descripción', 'Cantidad Comprada', 'Unidad', 'Costo Total', 'Marca', 'Material', 'Color', 'Terminados'].map(ix);
     MP = t.filas.filter(r => esFil(r.valores[iC])).map(r => { const v = r.valores; return {
       fila: r.fila, fecha: v[iF], f: fechaN(v[iF]), desc: String(v[iD]), cant: numF(v[iQ]), uni: String(v[iU] || ''), costo: numF(v[iT]),
-      marca: iMa >= 0 ? String(v[iMa] || '').trim() : '', mat: iMt >= 0 ? String(v[iMt] || '').trim() : '', color: iCo >= 0 ? String(v[iCo] || '').trim() : '' }; });
+      marca: iMa >= 0 ? String(v[iMa] || '').trim() : '', mat: iMt >= 0 ? String(v[iMt] || '').trim() : '', color: iCo >= 0 ? String(v[iCo] || '').trim() : '',
+      carr: carretesDe(numF(v[iQ]), v[iU]), term: iTe >= 0 ? Math.max(0, Math.round(numF(v[iTe]))) : 0 }; });
+    MP.forEach(c => { c.term = Math.min(c.term, c.carr); });
     MPF = { mat: '', marca: '', q: '' }; dibujarMateria();
   } catch (e) { falla(e); }
 }
@@ -670,7 +686,7 @@ function dibujarMateria() {
   $('main').innerHTML = cab('Filamentos', '<button class="btn" data-f="filamento">+ Nuevo filamento</button>') +
     (sin.length ? `<div class="card" style="border-color:var(--acento2)"><b style="color:var(--acento2)">${sin.length} compra${sin.length > 1 ? 's' : ''} de filamentos sin marca, material o color.</b><br><span class="suave sm">No se cuentan abajo. Completalas desde Compras y gastos (lápiz): ${sin.slice(-5).map(c => esc(c.desc)).join(' · ')}${sin.length > 5 ? ' ...' : ''}</span><br><button class="btn sec" style="margin-top:8px" data-ir="Gastos">Ir a Compras y gastos</button></div>` : '') +
     `<input id="buscar" class="buscar" placeholder="Buscar marca, material o color..." value="${esc(MPF.q)}">` + chips(mats, 'mat', 'Todos los materiales') + chips(marcas, 'marca', 'Todas las marcas') +
-    `<h2>Por marca</h2><div class="mp-marca">${porMarca.map(m => `<div class="card" style="margin:0"><div class="suave sm">${esc(m.k)}</div><div class="n">${esc(m.cantTxt)}</div>
+    `<h2>Colores y carretes</h2><div class="colores">${tarjetasColor(vis)}</div><h2>Por marca</h2><div class="mp-marca">${porMarca.map(m => `<div class="card" style="margin:0"><div class="suave sm">${esc(m.k)}</div><div class="n">${esc(m.cantTxt)}</div>
         <div class="sm">Último: <b>${fmt(m.ultimo)}</b> · Promedio: <b>${fmt(m.prom)}</b> <span class="suave">por ${esc(m.uni || 'unidad')}</span></div><div class="suave sm">${m.compras} compra${m.compras > 1 ? 's' : ''} · gastado ${fmt(m.gasto)}</div></div>`).join('') || '<p class="suave">No hay compras con esos filtros.</p>'}</div>
      <h2>Detalle por material y color</h2>` +
     det.map(d => { const [ma, mt, co] = d.k.split('|'); return `<div class="card pcard"><div><b>${esc(ma)}</b> <span class="est ${/petg/i.test(mt) ? 'b' : 'm'}">${esc(mt)}</span> <b>${esc(co)}</b><br><span class="suave sm">${esc(d.cantTxt)} · ${d.compras} compra${d.compras > 1 ? 's' : ''} · última ${esc(d.ult.fecha)}</span></div>
@@ -678,6 +694,36 @@ function dibujarMateria() {
   $('buscar').oninput = e => { MPF.q = e.target.value; const pos = e.target.selectionStart; dibujarMateria(); const b = $('buscar'); b.focus(); b.setSelectionRange(pos, pos); };
 }
 document.addEventListener('click', e => { const c = e.target.closest('[data-mpf]'); if (c) { MPF[c.dataset.mpf] = c.dataset.val; dibujarMateria(); } });
+function tarjetasColor(lista) {
+  const m = {}; lista.forEach(c => { const k = norm(c.color); (m[k] = m[k] || { nombre: c.color, cs: [] }).cs.push(c); });
+  const cols = Object.values(m).map(g => ({ ...g, stock: g.cs.reduce((s, c) => s + c.carr - c.term, 0), tot: g.cs.reduce((s, c) => s + c.carr, 0) }))
+    .sort((a, b) => (b.stock > 0) - (a.stock > 0) || a.nombre.localeCompare(b.nombre));
+  return cols.map(g => {
+    const mats = {}; g.cs.forEach(c => { mats[c.mat] = (mats[c.mat] || 0) + c.carr - c.term; });
+    return `<div class="kt kcol ${g.stock ? '' : 'sin'}" data-col="${esc(g.nombre)}"><div class="cab"><span><b>${esc(g.nombre)}</b></span><span class="pt" style="background:${fondoColor(g.nombre)}"></span></div>
+      <div class="num" style="color:${g.stock ? 'var(--texto)' : 'var(--rojo)'}">${g.stock} <small>${g.stock ? 'en stock' : 'sin stock'}</small></div>
+      <div class="sub2">${Object.entries(mats).map(([k, n]) => `${esc(k)} ${n}`).join(' · ')}</div><div class="sub2">${g.tot} comprado${g.tot > 1 ? 's' : ''} · ${g.tot - g.stock} terminado${g.tot - g.stock === 1 ? '' : 's'}</div></div>`;
+  }).join('') || '<p class="suave">No hay compras con esos filtros.</p>';
+}
+function detalleColor(nombre) {
+  MPC = nombre; sub();
+  const cs = MP.filter(c => c.marca && c.mat && norm(c.color) === norm(nombre)).sort((a, b) => a.marca.localeCompare(b.marca) || a.mat.localeCompare(b.mat) || a.f - b.f || a.fila - b.fila);
+  const stock = cs.reduce((s, c) => s + c.carr - c.term, 0), tot = cs.reduce((s, c) => s + c.carr, 0);
+  const grupos = {}; cs.forEach(c => { (grupos[c.marca + '|' + c.mat] = grupos[c.marca + '|' + c.mat] || []).push(c); });
+  $('main').innerHTML = `<div class="barra"><h1><span class="pt" style="display:inline-block;vertical-align:middle;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:${fondoColor(nombre)};margin-right:8px"></span>${esc(nombre)}</h1><button class="btn sec" id="volverMP">Volver</button></div>
+    <div class="card"><b style="font-size:1.3rem;color:${stock ? 'var(--verde)' : 'var(--rojo)'}">${stock} en stock</b> <span class="suave">· ${tot - stock} terminado${tot - stock === 1 ? '' : 's'} · ${tot} comprado${tot > 1 ? 's' : ''}</span><br><span class="suave sm">Tocá un carrete para cambiarlo entre En stock y Terminado.</span></div>` +
+    Object.entries(grupos).map(([k, l]) => { const [ma, mt] = k.split('|'), st = l.reduce((s, c) => s + c.carr - c.term, 0), tt = l.reduce((s, c) => s + c.carr, 0);
+      return `<h2>${esc(ma)} <span class="est ${/petg/i.test(mt) ? 'b' : 'm'}">${esc(mt)}</span> <span class="suave sm">${st} de ${tt} en stock</span></h2>` + l.map(c => `<div class="card"><div class="suave sm">Compra del ${esc(c.fecha)} · ${esc(c.desc)} · ${fmt(c.costo)}</div>
+        <div class="spools">${Array.from({ length: c.carr }, (_, i) => i < c.term ? `<button class="spool fin" data-sp="${c.fila}" data-t="${c.term - 1}"><i class="mdi mdi-check"></i> Terminado</button>` : `<button class="spool st" data-sp="${c.fila}" data-t="${c.term + 1}"><i class="mdi mdi-circle-slice-8"></i> En stock</button>`).join('')}</div></div>`).join(''); }).join('');
+  $('volverMP').onclick = () => history.back();
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-col]'); if (t) return detalleColor(t.dataset.col);
+  const b = e.target.closest('[data-sp]'); if (!b) return;
+  const c = MP.find(x => String(x.fila) === b.dataset.sp), nuevo = +b.dataset.t; if (!c) return;
+  b.disabled = true;
+  try { await api('carretes', { fila: c.fila, terminados: nuevo }); c.term = nuevo; detalleColor(MPC); } catch (err) { alert(err.message); b.disabled = false; }
+});
 
 // ===== Productos =====
 async function vistaProductos() {
