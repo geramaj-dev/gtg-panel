@@ -140,14 +140,14 @@
   </aside>
   <div id="velo"></div>
   <div class="contenido">
-    <div class="top"><button id="burger" aria-label="Menú"><i class="mdi mdi-menu"></i></button><b id="tituloTop">GTG 3D</b></div>
+    <div class="top"><button id="atras" aria-label="Volver" hidden><i class="mdi mdi-arrow-left"></i></button><button id="burger" aria-label="Menú"><i class="mdi mdi-menu"></i></button><b id="tituloTop">GTG 3D</b></div>
     <main id="main"></main>
   </div>
 </div>
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -193,8 +193,27 @@ document.addEventListener('change', e => {
   if (c) api('stockProducto', { fila: +c.dataset.stock, stock: c.checked }).catch(err => { alert(err.message); c.checked = !c.checked; });
 });
 
-function ir(v) {
-  VISTA = v;
+const abrirMenu = () => { $('menu').classList.add('abierto'); $('velo').classList.add('on'); };
+const movil = () => getComputedStyle(document.querySelector('.top')).display !== 'none';
+const actualizarAtras = () => { $('atras').hidden = !(VISTA !== 'inicio' || (history.state && history.state.sub)); };
+// Historial: el gesto/botón "atrás" del celular vuelve a la sección anterior (y desde una sección, al menú), sin salir de la app
+let CUR_SUB = false;
+function sub() { if (!(history.state && history.state.sub)) history.pushState({ v: VISTA, sub: 1 }, ''); CUR_SUB = true; actualizarAtras(); }
+['abrirForm', 'editarPedido', 'formProducto', 'formCliente', 'editarVentaUI', 'formCompra'].forEach(n => { const f = window[n]; window[n] = function () { sub(); return f.apply(this, arguments); }; });
+window.addEventListener('popstate', e => {
+  if ($('app').hidden) return;
+  const st = e.state || { v: 'inicio' }, venia = CUR_SUB;
+  ir(st.v, true); CUR_SUB = !!st.sub; actualizarAtras();
+  if (st.v === 'inicio' && movil() && !venia) abrirMenu();
+});
+$('atras').onclick = () => history.back();
+function ir(v, noPush) {
+  if (!noPush) {
+    const st = history.state || {};
+    if (st.sub) { if (st.v === v) { history.back(); return; } history.replaceState({ v }, ''); }
+    else if (st.v !== v) history.pushState({ v }, '');
+  }
+  VISTA = v; if (!noPush) CUR_SUB = false; actualizarAtras();
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('tituloTop').textContent = v === 'inicio' ? 'GTG 3D' : TITULOS[v];
   $('menu').classList.remove('abierto'); $('velo').classList.remove('on');
@@ -298,14 +317,24 @@ async function editarPedido(cod) {
   if (!DATOS) DATOS = await api('datos');
   const opts = (lista, sel) => lista.map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x) || '(vacío)'}</option>`).join('');
   $('main').innerHTML = `<div class="barra"><h1>Pedido ${esc(p.codigo)}</h1><button class="btn sec" id="cancelar">Cancelar</button></div>
-    <section class="card"><p><b>${esc(p.cliente)}</b> · ${esc(p.tel)}</p><p class="suave">${esc(p.detalle)}</p><p class="suave sm">Pedido del ${esc(p.fecha)} · Presupuesto ${fmt(p.total)}</p></section>
+    <section class="card"><p><b>${esc(p.cliente)}</b> · ${esc(p.tel)}</p><p class="suave">${esc(p.detalle)}</p><p class="suave sm">Pedido del ${esc(p.fecha)} · Presupuesto ${fmt(p.total)}</p>${norm(p.envio) === 'entregado' || /^pagado/i.test(p.pago) ? `<p class="err"><i class="mdi mdi-alert-outline"></i> Este pedido figura ${norm(p.envio) === 'entregado' ? 'entregado' : ''}${norm(p.envio) === 'entregado' && /^pagado/i.test(p.pago) ? ' y ' : ''}${/^pagado/i.test(p.pago) ? 'pagado' : ''}. Si ya se vendió, no se puede borrar.</p>` : ''}</section>
     <section class="card">
       <label>Estado del pedido<select id="eEstado">${opts(DATOS.estados, p.estado)}</select></label>
       <label>Estado del envío<select id="eEnvio">${opts(['', ...DATOS.envios], p.envio)}</select></label>
       <label>Fecha de envío<input id="eFecha" type="date" value="${iso(p.fenvio)}"></label>
       <label>Pago del pedido<select id="ePago">${opts(['', ...DATOS.medios], p.pago)}</select></label></section>
-    <p id="msg" class="err"></p><button class="btn full" id="guardar">Guardar cambios</button>`;
-  $('cancelar').onclick = () => vistaPedidos();
+    <p id="msg" class="err"></p><button class="btn full" id="guardar">Guardar cambios</button>
+    <button class="btn sec full" id="borrarPed" style="margin-top:12px;color:var(--rojo)"><i class="mdi mdi-trash-can-outline"></i> Borrar pedido</button>`;
+  $('cancelar').onclick = () => ir('Pedidos');
+  $('borrarPed').onclick = async () => {
+    $('msg').textContent = '';
+    try {
+      const i = await api('borrarPedido', { codigo: cod });
+      if (!confirm(`${i.aviso ? '⚠ ATENCIÓN: ' + i.aviso + '\n\n' : ''}¿Borrar el pedido ${i.codigo} de ${i.cliente}?\n${i.detalle}\n\nSe borran también sus ${i.items} producto(s) cargados. No se puede deshacer.`)) return;
+      $('borrarPed').disabled = true; $('msg').textContent = 'Borrando...';
+      await api('borrarPedido', { codigo: cod, confirmar: true }); DATOS = null; ir('Pedidos');
+    } catch (e) { $('msg').textContent = e.message; $('borrarPed').disabled = false; }
+  };
   $('guardar').onclick = async () => {
     $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
     try { await api('actualizarPedido', { codigo: cod, estado: $('eEstado').value, estadoEnvio: $('eEnvio').value, fechaEnvio: $('eFecha').value, pago: $('ePago').value }); DATOS = null; vistaPedidos(); }
@@ -751,6 +780,7 @@ const ACC = {
 };
 
 // ===== Arranque =====
+history.replaceState({ v: 'inicio' }, '');
 { const g = guardada.get(); if (g) entrar(g); else $('login').hidden = false; }
 </script>
 </body>
