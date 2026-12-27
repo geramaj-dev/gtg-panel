@@ -162,7 +162,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -762,9 +762,12 @@ function pantallaColor(nombre) {
   FV.color = nombre; sub();
   const k = norm(nombre), act = activas().filter(b => norm(b.color) === k).sort((a, b) => RST[a.id] / numF(a.peso) - RST[b.id] / numF(b.peso));
   const ter = FIL.bobinas.filter(b => b.estado === 'terminada' && norm(b.color) === k), tot = act.reduce((s, b) => s + RST[b.id], 0);
+  // Una sección por material (PLA, PETG, ABS...): sale sola de lo que diga el campo Material de cada bobina.
+  const gm = {}; act.forEach(b => { const m = String(b.material || '').trim(), kk = norm(m); (gm[kk] = gm[kk] || { mat: m, l: [], tot: 0 }); gm[kk].l.push(b); gm[kk].tot += RST[b.id]; });
+  const grupos = Object.values(gm).sort((a, b) => a.mat.localeCompare(b.mat));
   $('main').innerHTML = `<div id="vColor"><div class="barra"><h1><span class="pt" style="display:inline-block;vertical-align:middle;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:${fondoColor(nombre)};margin-right:8px"></span>${esc(nombre)}</h1><button class="btn sec" id="volverF">Volver</button></div>
-    <div class="card"><b style="font-size:1.5rem;color:${act.length ? 'var(--verde)' : 'var(--rojo)'}">${act.length ? kgTxt(tot) : 'Sin stock'}</b> <span class="suave">${act.length ? `en ${act.length} bobina${act.length > 1 ? 's' : ''}` : ''}</span></div>
-    ${act.length ? `<div class="card" style="padding:4px 14px">${act.map(filaBob).join('')}</div>` : ''}
+    <div class="card"><b style="font-size:1.5rem;color:${act.length ? 'var(--verde)' : 'var(--rojo)'}">${act.length ? kgTxt(tot) : 'Sin stock'}</b> <span class="suave">${act.length ? `en ${act.length} bobina${act.length > 1 ? 's' : ''}${grupos.length > 1 ? ` · ${grupos.length} materiales` : ''}` : ''}</span></div>
+    ${grupos.map(g => `<div style="display:flex;align-items:baseline;gap:8px;margin:14px 0 6px"><b style="color:var(--acento)">${esc(g.mat || 'Sin material')}</b><span class="suave sm">${kgTxt(g.tot)} en ${g.l.length} bobina${g.l.length > 1 ? 's' : ''}</span></div><div class="card" style="padding:4px 14px;margin-top:0">${g.l.map(filaBob).join('')}</div>`).join('')}
     ${ter.length ? `<h2>Terminadas (${ter.length})</h2><div class="card" style="padding:4px 14px">${ter.map(filaBob).join('')}</div>` : ''}</div>`;
   $('volverF').onclick = () => history.back();
 }
