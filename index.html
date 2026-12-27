@@ -22,6 +22,7 @@
   .card { background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:18px; margin-bottom:14px; }
   label { display:block; font-size:.75rem; color:var(--suave); text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; }
   input, select { width:100%; margin-top:5px; padding:11px; font:inherit; font-size:1rem; color:var(--texto); background:var(--fondo); border:1px solid var(--borde); border-radius:8px; color-scheme:dark; }
+  input[type=color] { height:44px; padding:3px; cursor:pointer; }
   input:focus, select:focus { outline:0; border-color:var(--acento); }
   button { font:inherit; cursor:pointer; }
   button:disabled { opacity:.5; cursor:wait; }
@@ -161,7 +162,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -774,7 +775,7 @@ function pantallaBobina(id) {
       <div class="suave">de ${gTxt(numF(b.peso))}${fin ? '' : ' · ' + pctB(b) + ' %'}</div><div class="suave sm">${esc([b.color, b.material, b.marca].filter(Boolean).join(' · '))}${numF(b.precio) ? ' · ' + fmt(b.precio) : ''}${compraTxt(b) ? ' · comprada ' + esc(compraTxt(b)) : ''}${enImp ? ' · en la impresora' : ''}</div></div></div>
     <div class="fbtns">${fin ? `<button class="btn" data-fa="reactivar" data-id="${esc(id)}">Volver a usar</button><button class="btn sec" data-fa="borrar" data-id="${esc(id)}">Borrar</button>`
       : `${enImp ? `<button class="btn sec" data-fa="sacar" data-id="${esc(id)}">Sacar de la impresora</button>` : `<button class="btn" data-fa="poner" data-id="${esc(id)}">Poner en la impresora</button>`}
-         <button class="btn sec" data-fa="gasto" data-id="${esc(id)}">Anotar gasto</button><button class="btn sec" data-fa="pesar" data-id="${esc(id)}">Pesar y corregir</button><button class="btn sec" data-fa="editar" data-id="${esc(id)}">Editar</button>
+         <button class="btn sec" data-fa="gasto" data-id="${esc(id)}">Anotar gasto</button><button class="btn sec" data-fa="queda" data-id="${esc(id)}">Corregir gramos que quedan</button><button class="btn sec" data-fa="pesar" data-id="${esc(id)}">Pesar con balanza</button><button class="btn sec" data-fa="editar" data-id="${esc(id)}">Editar</button>
          <button class="btn rojo" data-fa="terminar" data-id="${esc(id)}">Se terminó esta bobina</button>`}</div>
     <h2>Historial</h2>${hist.map(filaMov).join('') || '<p class="suave">Todavía no hay gastos.</p>'}`;
   $('volverF').onclick = () => FV.color ? pantallaColor(FV.color) : history.back();
@@ -830,6 +831,14 @@ function formGasto(id) {
   formFil('Anotar gasto', `<p class="suave sm">${esc(nomB(b))} · quedan ${gTxt(RST[id])}</p><label>Gramos gastados<input id="fgG" type="number" min="0" step="any" inputmode="decimal"></label><label>¿Qué imprimiste? (opcional)<input id="fgT"></label>`,
     async () => { await hacerFil('gasto', { id: uidF('m'), bobina: id, gramos: $('fgG').value, trabajo: $('fgT').value }); pantallaBobina(id); }, () => pantallaBobina(id));
 }
+function formQueda(id) {
+  const b = FIL.bobinas.find(x => x.id === id);
+  formFil('Gramos que quedan', `<p class="suave sm">${esc(nomB(b))} · ahora el panel dice ${gTxt(RST[id])} de ${gTxt(numF(b.peso))}</p><label>Gramos de filamento que quedan<input id="fqG" type="number" min="0" step="any" inputmode="decimal"></label>`,
+    async () => { const v = $('fqG').value; if (v === '' || !(Number(v) >= 0)) throw new Error('Escribí cuántos gramos quedan.');
+      if (Number(v) > numF(b.peso)) throw new Error(`No pueden quedar más de ${gTxt(numF(b.peso))}, que es el peso inicial. Si la bobina trae más, cambialo en Editar > Filamento (g).`);
+      await hacerFil('pesar', { id, balanza: Number(v) + numF(b.tara), tara: numF(b.tara) }); pantallaBobina(id); }, () => pantallaBobina(id));
+  $('fqG').value = RST[id];
+}
 function formPesar(id) {
   const b = FIL.bobinas.find(x => x.id === id);
   formFil('Pesar y corregir', `<p class="suave sm">Poné la bobina completa en la balanza. El panel resta el carrete vacío y deja el resto como lo que queda.</p><label>Peso en la balanza (g)<input id="fpB" type="number" min="0" step="any" inputmode="decimal"></label><label>Peso del carrete vacío (g)<input id="fpT" type="number" min="0" step="any" inputmode="decimal"></label>`,
@@ -854,7 +863,7 @@ const FA = {
   elegir: id => intentar(async () => { await hacerFil('colocar', { id, ubicacion: 'External Spool' }); history.back(); }),
   poner: id => intentar(async () => { await hacerFil('colocar', { id, ubicacion: 'External Spool' }); pantallaBobina(id); }),
   sacar: id => intentar(async () => { await hacerFil('colocar', { id, ubicacion: '' }); pantallaBobina(id); }),
-  gasto: id => formGasto(id), pesar: id => formPesar(id), editar: id => formBobina(FIL.bobinas.find(b => b.id === id)),
+  gasto: id => formGasto(id), queda: id => formQueda(id), pesar: id => formPesar(id), editar: id => formBobina(FIL.bobinas.find(b => b.id === id)),
   terminar: id => { if (confirm('¿Se terminó esta bobina? Sale del stock y de la impresora.')) intentar(async () => { await hacerFil('terminar', { id }); pantallaBobina(id); }); },
   reactivar: id => intentar(async () => { await hacerFil('reactivar', { id }); pantallaBobina(id); }),
   borrar: id => { if (confirm('¿Borrar la bobina y todo su historial? No se puede deshacer.')) intentar(async () => { await hacerFil('borrarBobina', { id }); FV.color ? pantallaColor(FV.color) : history.back(); }); },
