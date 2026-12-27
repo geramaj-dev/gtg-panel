@@ -162,7 +162,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -738,7 +738,7 @@ function dibujarMateria() {
     ? `<div class="fimp" data-fa="bob" data-id="${esc(ei.id)}">${carrete(ei.hex, RST[ei.id] / (numF(ei.peso) || 1))}<div><div class="fg">${gTxt(RST[ei.id])} <span class="suave sm" style="font-weight:500">${pctB(ei)} %</span></div><b>${esc(nomB(ei))}</b><div class="suave sm">${esc(ei.color)} · ${esc(ei.material)} · ${esc(ei.marca)}</div></div></div><div style="margin-top:10px"><button class="btn sec" data-fa="cambiar" data-id="${k}">Cambiar bobina</button></div>`
     : `<p class="suave" style="margin:0 0 10px">No hay ninguna bobina puesta. Hasta que elijas una, los gastos de impresión quedan para completar.</p><button class="btn" data-fa="cambiar" data-id="${k}">Elegir bobina</button>`) + '</div>'; }).join('');
   const migrar = (!FIL.bobinas.length && ok.length) ? `<div class="card" style="border-color:var(--acento)"><b>Todavía no cargaste bobinas.</b><br><span class="suave sm">Puedo convertir tus ${ok.length} compras de filamentos (${ok.reduce((s, c) => s + c.carr, 0)} carretes) en bobinas de 1000 g. 1 Kg es 1 carrete. Después podés ajustar el peso de cada una.</span><br><button class="btn" style="margin-top:8px" data-fa="migrar">Convertir mis compras en bobinas</button></div>` : '';
-  $('main').innerHTML = cab('Filamentos', '<button class="btn" data-fa="nueva">+ Nueva bobina</button><button class="btn sec" data-f="filamento">+ Compra</button>') + migrar + imp +
+  $('main').innerHTML = cab('Filamentos', '<button class="btn" data-fa="nueva">+ Nueva bobina</button><button class="btn sec" data-f="filamento">+ Compra</button>') + migrar + imp + (FIL.bobinas.length ? '<div style="margin:0 0 12px"><button class="btn sec" data-fa="buscar">Buscar compras nuevas</button></div>' : '') +
     (pend.length ? `<div class="card" style="border-color:var(--acento2);cursor:pointer" data-fa="pend"><b style="color:var(--acento2)">${pend.length === 1 ? 'Hay 1 impresión para completar' : `Hay ${pend.length} impresiones para completar`}.</b><br><span class="suave sm">Elegí la bobina o anotá los gramos.</span></div>` : '') +
     (sin.length ? `<div class="card" style="border-color:var(--acento2)"><b style="color:var(--acento2)">${sin.length} compra${sin.length > 1 ? 's' : ''} de filamentos sin marca, material o color.</b><br><span class="suave sm">No se cuentan en el detalle de compras. Completalas desde Compras y gastos (lápiz): ${sin.slice(-5).map(c => esc(c.desc)).join(' · ')}${sin.length > 5 ? ' ...' : ''}</span><br><button class="btn sec" style="margin-top:8px" data-ir="Gastos">Ir a Compras y gastos</button></div>` : '') +
     `<input id="buscar" class="buscar" placeholder="Buscar marca, material o color..." value="${esc(MPF.q)}">` + chips(mats, 'mat', 'Todos los materiales') + chips(marcas, 'marca', 'Todas las marcas') +
@@ -861,6 +861,16 @@ function formMov(mid, volver) {
   $('fmDel').onclick = () => { if (confirm('¿Borrar este movimiento? Los gramos vuelven a la bobina.')) intentar(async () => { await hacerFil('borrarMov', { id: mid }); volver(); }); };
 }
 
+// Crea las bobinas de compras que todavía no tienen. No toca las que ya existen.
+function buscarCompras() {
+  intentar(async () => {
+    const r = await api('fil', { sub: 'migrarCompras', datos: {} });
+    let t = r.creadas ? `Listo: se crearon ${r.creadas} bobina${r.creadas > 1 ? 's' : ''} nueva${r.creadas > 1 ? 's' : ''}.` : 'No hay compras nuevas: todas ya tienen sus bobinas.';
+    if (r.omitidas.length) t += `\n\nQuedaron sin convertir (faltan marca, material o color): ${r.omitidas.join(', ')}`;
+    if (r.sobran && r.sobran.length) t += `\n\nEstas bobinas ya no coinciden con su compra (no las toqué). Revisalas y, si sobran, borralas o corregilas:\n` + r.sobran.map(s => `• ${s.nombre}: ${s.motivo}`).join('\n');
+    alert(t); vistaMateria();
+  });
+}
 // ----- Acciones -----
 const FA = {
   color: nombre => pantallaColor(nombre),
@@ -874,8 +884,8 @@ const FA = {
   reactivar: id => intentar(async () => { await hacerFil('reactivar', { id }); pantallaBobina(id); }),
   borrar: id => { if (confirm('¿Borrar la bobina y todo su historial? No se puede deshacer.')) intentar(async () => { await hacerFil('borrarBobina', { id }); FV.color ? pantallaColor(FV.color) : history.back(); }); },
   mov: (id, el) => { const dePend = !!el.closest('#vPend'); formMov(id, () => { const b = FIL.bobinas.find(x => x.id === (FIL.movimientos.find(m => m.id === id) || {}).bobina); dePend || !b ? pantallaPend() : pantallaBobina(b.id); }); },
-  migrar: () => { if (!confirm('Se van a crear las bobinas a partir de tus compras de filamentos. Se puede repetir sin duplicar. ¿Seguimos?')) return;
-    intentar(async () => { const r = await api('fil', { sub: 'migrarCompras', datos: {} }); alert(`Listo: se crearon ${r.creadas} bobinas.` + (r.omitidas.length ? `\nQuedaron sin convertir (faltan marca, material o color): ${r.omitidas.join(', ')}` : '')); vistaMateria(); }); }
+  migrar: () => { if (!confirm('Se van a crear las bobinas a partir de tus compras de filamentos. Se puede repetir sin duplicar. ¿Seguimos?')) return; buscarCompras(); },
+  buscar: () => buscarCompras(),
 };
 
 // ===== Productos =====
