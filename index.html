@@ -154,7 +154,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -643,8 +643,8 @@ const fil = v => { const ix = n => GTIT.findIndex(h => norm(h) === norm(n)), x =
 const esFil = c => ['materia prima', 'filamento', 'filamentos'].includes(norm(c));
 const numF = n => Number(n) || 0, fechaN = s => { const m = String(s).match(/(\d+)\/(\d+)\/(\d+)/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
 let MP = [], MPF = { mat: '', marca: '', q: '' }, MPC = '';
-// Carretes de una compra: unidad en g/kg = 1 por compra; otra unidad = cantidad comprada (misma regla que la API)
-const carretesDe = (cant, uni) => ['g', 'gr', 'grs', 'gramo', 'gramos', 'kg', 'kgs', 'kilo', 'kilos'].includes(norm(uni || '')) ? 1 : Math.max(1, Math.round(cant || 0));
+// Carretes de una compra: 1 carrete = 1 kg. Kg o "Unidad" = la cantidad; gramos = cantidad / 1000 (misma regla que la API)
+const carretesDe = (cant, uni) => ['g', 'gr', 'grs', 'gramo', 'gramos'].includes(norm(uni || '')) ? Math.max(1, Math.round((cant || 0) / 1000)) : Math.max(1, Math.round(cant || 0));
 const TONOS = { blanco: '#f4f4f5', negro: '#1a1a1a', rojo: '#e53935', verde: '#43a047', amarillo: '#fdd835', azul: '#1e88e5', magenta: '#d81b60', naranja: '#fb8c00', gris: '#9e9e9e', celeste: '#4fc3f7', violeta: '#8e24aa', rosa: '#f48fb1', marron: '#6d4c41', dorado: '#d4af37', plateado: '#c0c0c0', transparente: '#cfd8dc' };
 function fondoColor(nombre) {
   const t = norm(nombre).split(/\s*[-\/+y,]\s*/).map(x => TONOS[x]).filter(Boolean);
