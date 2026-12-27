@@ -162,7 +162,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -648,6 +648,12 @@ const fil = v => { const ix = n => GTIT.findIndex(h => norm(h) === norm(n)), x =
   return x.length ? `<br><span class="sm" style="color:var(--acento)">${x.map(esc).join(' · ')}</span>` : ''; };
 
 // ===== Filamentos =====
+// Impresoras: la primera usa 'External Spool' (como hasta ahora); las demás 'External Spool|Nombre'.
+// Para sumar una: agregar { n: 'Nombre', u: 'External Spool|Nombre' } a esta lista.
+const IMPRESORAS = [{ n: 'A1 mini', u: 'External Spool' }];
+const impDe = b => IMPRESORAS.find(i => i.u === b.ubicacion);
+const impTxt = i => IMPRESORAS.length > 1 ? 'en ' + i.n : 'en la impresora';
+let IMPSEL = 0;
 const esFil = c => ['materia prima', 'filamento', 'filamentos'].includes(norm(c));
 const numF = n => Number(n) || 0, fechaN = s => { const m = String(s).match(/(\d+)\/(\d+)\/(\d+)/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
 let MP = [], MPF = { mat: '', marca: '', q: '' }, FIL = { bobinas: [], movimientos: [] }, RST = {}, FV = { color: null };
@@ -702,10 +708,10 @@ function agrupaMP(lista, kf) {
   });
 }
 function filaBob(b) {
-  const fin = b.estado === 'terminada', q = RST[b.id], enImp = b.ubicacion === 'External Spool';
+  const fin = b.estado === 'terminada', q = RST[b.id], enImp = !!impDe(b);
   return `<div class="fbob" data-fa="bob" data-id="${esc(b.id)}">${carrete(b.hex, fin ? 0 : q / (numF(b.peso) || 1))}<div class="fx"><b>${esc(nomB(b))}</b>
     <div class="suave sm">${esc(b.marca)} · ${esc(b.material)}${compraTxt(b) ? ' · comprada ' + esc(compraTxt(b)) : ''}</div>
-    <div>${enImp ? '<span class="ftag">En la impresora</span>' : `<span class="suave sm">${fin ? 'Terminada' : 'Guardada'}</span>`}</div>
+    <div>${enImp ? `<span class="ftag">${IMPRESORAS.length > 1 ? esc(impDe(b).n) : 'En la impresora'}</span>` : `<span class="suave sm">${fin ? 'Terminada' : 'Guardada'}</span>`}</div>
     ${fin ? '' : `<div class="pbar"><i style="width:${pctB(b)}%;background:${poco(b) ? 'var(--rojo)' : 'var(--verde)'}"></i></div>`}</div>
     <div class="fr"><b style="color:${!fin && poco(b) ? 'var(--rojo)' : 'inherit'}">${fin ? '—' : gTxt(q)}</b><div class="suave sm">${fin ? '' : pctB(b) + ' %'}</div></div></div>`;
 }
@@ -727,10 +733,10 @@ function dibujarMateria() {
       <div class="sub2">${nada ? `${c.ter.length} terminada${c.ter.length > 1 ? 's' : ''}` : `${c.act.length} bobina${c.act.length > 1 ? 's' : ''} · ${Object.entries(ms).map(([k, n]) => esc(k) + ' ' + n).join(' · ')}`}</div>
       ${nada ? '' : `<div class="pbar"><i style="width:${Math.min(100, Math.round(c.tot / (c.peso || 1) * 100))}%;background:${bajo ? 'var(--rojo)' : 'var(--verde)'}"></i></div>`}</div>`; }).join('');
   // bloque "en la impresora"
-  const ei = act.find(b => b.ubicacion === 'External Spool');
-  const imp = !FIL.bobinas.length ? '' : `<div class="card"><div class="suave sm" style="margin-bottom:8px">EN LA IMPRESORA (carrete externo)</div>` + (ei
-    ? `<div class="fimp" data-fa="bob" data-id="${esc(ei.id)}">${carrete(ei.hex, RST[ei.id] / (numF(ei.peso) || 1))}<div><div class="fg">${gTxt(RST[ei.id])} <span class="suave sm" style="font-weight:500">${pctB(ei)} %</span></div><b>${esc(nomB(ei))}</b><div class="suave sm">${esc(ei.color)} · ${esc(ei.material)} · ${esc(ei.marca)}</div></div></div><div style="margin-top:10px"><button class="btn sec" data-fa="cambiar">Cambiar bobina</button></div>`
-    : `<p class="suave" style="margin:0 0 10px">No hay ninguna bobina puesta. Hasta que elijas una, los gastos de impresión quedan para completar.</p><button class="btn" data-fa="cambiar">Elegir bobina</button>`) + '</div>';
+  const imp = !FIL.bobinas.length ? '' : IMPRESORAS.map((p, k) => { const ei = act.find(b => b.ubicacion === p.u);
+    return `<div class="card"><div class="suave sm" style="margin-bottom:8px">${IMPRESORAS.length > 1 ? 'EN ' + esc(p.n.toUpperCase()) : 'EN LA IMPRESORA'} (carrete externo)</div>` + (ei
+    ? `<div class="fimp" data-fa="bob" data-id="${esc(ei.id)}">${carrete(ei.hex, RST[ei.id] / (numF(ei.peso) || 1))}<div><div class="fg">${gTxt(RST[ei.id])} <span class="suave sm" style="font-weight:500">${pctB(ei)} %</span></div><b>${esc(nomB(ei))}</b><div class="suave sm">${esc(ei.color)} · ${esc(ei.material)} · ${esc(ei.marca)}</div></div></div><div style="margin-top:10px"><button class="btn sec" data-fa="cambiar" data-id="${k}">Cambiar bobina</button></div>`
+    : `<p class="suave" style="margin:0 0 10px">No hay ninguna bobina puesta. Hasta que elijas una, los gastos de impresión quedan para completar.</p><button class="btn" data-fa="cambiar" data-id="${k}">Elegir bobina</button>`) + '</div>'; }).join('');
   const migrar = (!FIL.bobinas.length && ok.length) ? `<div class="card" style="border-color:var(--acento)"><b>Todavía no cargaste bobinas.</b><br><span class="suave sm">Puedo convertir tus ${ok.length} compras de filamentos (${ok.reduce((s, c) => s + c.carr, 0)} carretes) en bobinas de 1000 g. 1 Kg es 1 carrete. Después podés ajustar el peso de cada una.</span><br><button class="btn" style="margin-top:8px" data-fa="migrar">Convertir mis compras en bobinas</button></div>` : '';
   $('main').innerHTML = cab('Filamentos', '<button class="btn" data-fa="nueva">+ Nueva bobina</button><button class="btn sec" data-f="filamento">+ Compra</button>') + migrar + imp +
     (pend.length ? `<div class="card" style="border-color:var(--acento2);cursor:pointer" data-fa="pend"><b style="color:var(--acento2)">${pend.length === 1 ? 'Hay 1 impresión para completar' : `Hay ${pend.length} impresiones para completar`}.</b><br><span class="suave sm">Elegí la bobina o anotá los gramos.</span></div>` : '') +
@@ -768,20 +774,20 @@ const filaMov = m => { const b = FIL.bobinas.find(x => x.id === m.bobina), f = n
 function pantallaBobina(id) {
   const b = FIL.bobinas.find(x => x.id === id); if (!b) return history.back();
   sub();
-  const q = RST[b.id], fin = b.estado === 'terminada', enImp = b.ubicacion === 'External Spool';
+  const q = RST[b.id], fin = b.estado === 'terminada', enImp = !!impDe(b);
   const hist = FIL.movimientos.filter(m => m.bobina === id).sort((a, c) => String(c.fecha).localeCompare(String(a.fecha)));
   $('main').innerHTML = `<div class="barra"><h1>${esc(nomB(b))}</h1><button class="btn sec" id="volverF">Volver</button></div>
     <div class="card fimp" style="cursor:default">${carrete(b.hex, fin ? 0 : q / (numF(b.peso) || 1))}<div><div class="fg" style="color:${!fin && poco(b) ? 'var(--rojo)' : 'inherit'}">${fin ? 'Terminada' : gTxt(q)}</div>
-      <div class="suave">de ${gTxt(numF(b.peso))}${fin ? '' : ' · ' + pctB(b) + ' %'}</div><div class="suave sm">${esc([b.color, b.material, b.marca].filter(Boolean).join(' · '))}${numF(b.precio) ? ' · ' + fmt(b.precio) : ''}${compraTxt(b) ? ' · comprada ' + esc(compraTxt(b)) : ''}${enImp ? ' · en la impresora' : ''}</div></div></div>
+      <div class="suave">de ${gTxt(numF(b.peso))}${fin ? '' : ' · ' + pctB(b) + ' %'}</div><div class="suave sm">${esc([b.color, b.material, b.marca].filter(Boolean).join(' · '))}${numF(b.precio) ? ' · ' + fmt(b.precio) : ''}${compraTxt(b) ? ' · comprada ' + esc(compraTxt(b)) : ''}${enImp ? ' · ' + impTxt(impDe(b)) : ''}</div></div></div>
     <div class="fbtns">${fin ? `<button class="btn" data-fa="reactivar" data-id="${esc(id)}">Volver a usar</button><button class="btn sec" data-fa="borrar" data-id="${esc(id)}">Borrar</button>`
-      : `${enImp ? `<button class="btn sec" data-fa="sacar" data-id="${esc(id)}">Sacar de la impresora</button>` : `<button class="btn" data-fa="poner" data-id="${esc(id)}">Poner en la impresora</button>`}
+      : `${enImp ? `<button class="btn sec" data-fa="sacar" data-id="${esc(id)}">Sacar de la impresora</button>` : IMPRESORAS.map((i, k) => `<button class="btn" data-fa="poner" data-id="${esc(id)}" data-imp="${k}">Poner ${impTxt(i)}</button>`).join('')}
          <button class="btn sec" data-fa="gasto" data-id="${esc(id)}">Anotar gasto</button><button class="btn sec" data-fa="queda" data-id="${esc(id)}">Corregir gramos que quedan</button><button class="btn sec" data-fa="pesar" data-id="${esc(id)}">Pesar con balanza</button><button class="btn sec" data-fa="editar" data-id="${esc(id)}">Editar</button>
          <button class="btn rojo" data-fa="terminar" data-id="${esc(id)}">Se terminó esta bobina</button>`}</div>
     <h2>Historial</h2>${hist.map(filaMov).join('') || '<p class="suave">Todavía no hay gastos.</p>'}`;
   $('volverF').onclick = () => FV.color ? pantallaColor(FV.color) : history.back();
 }
-function elegirBobina() {
-  sub(); const l = activas().sort((a, b) => (a.color + a.marca).localeCompare(b.color + b.marca));
+function elegirBobina(k) {
+  IMPSEL = +k || 0; sub(); const l = activas().sort((a, b) => (a.color + a.marca).localeCompare(b.color + b.marca));
   $('main').innerHTML = cab('¿Qué bobina pusiste?', '<button class="btn sec" id="cancelar">Cancelar</button>') +
     `<p class="suave sm">Si tenés varias del mismo color, elegí la que colocaste: el gasto de las impresiones se descuenta de esa.</p>` +
     `<div class="card" style="padding:4px 14px">${l.map(b => filaBob(b).replace('data-fa="bob"', 'data-fa="elegir"')).join('') || '<p class="suave">No hay bobinas activas. Creá una con + Nueva bobina.</p>'}</div>`;
@@ -808,7 +814,7 @@ function formBobina(b) {
     <div class="grid2"><label>Filamento (g)<input id="fbPeso" type="number" min="1" step="any" inputmode="decimal"></label><label>Precio ($)<input id="fbPrecio" type="number" min="0" step="any" inputmode="decimal"></label></div>
     <div class="grid2"><label>Carrete vacío (g)<input id="fbTara" type="number" min="0" step="any" inputmode="decimal" placeholder="Para pesarla"></label><label>Avisar con (g)<input id="fbAviso" type="number" min="0" step="any" inputmode="decimal"></label></div>
     ${n ? `<label>¿Cuánto queda ahora? (g)<input id="fbQueda" type="number" min="0" step="any" inputmode="decimal" placeholder="Vacío si es nueva"></label>
-    <label>¿Dónde está?<select id="fbUbic"><option value="">Guardada</option><option value="External Spool">En la impresora</option></select></label>` : ''}
+    <label>¿Dónde está?<select id="fbUbic"><option value="">Guardada</option>${IMPRESORAS.map(i => `<option value="${esc(i.u)}">${IMPRESORAS.length > 1 ? 'En ' + esc(i.n) : 'En la impresora'}</option>`).join('')}</select></label>` : ''}
     <datalist id="lfM">${lista([...FIL.bobinas.map(x => x.marca), ...MP.map(x => x.marca)])}</datalist><datalist id="lfT">${lista(['PLA', 'PLA+', 'PLA Matte', 'PLA Silk', 'PETG', 'ABS', 'ASA', 'TPU', ...FIL.bobinas.map(x => x.material), ...MP.map(x => x.mat)])}</datalist><datalist id="lfC">${lista([...FIL.bobinas.map(x => x.color), ...MP.map(x => x.color)])}</datalist>`,
     async () => {
       const d = { id: n ? uidF('b') : b.id, nombre: $('fbNombre').value.trim(), marca: $('fbMarca').value.trim(), material: $('fbMat').value.trim(), color: $('fbColor').value.trim(), hex: $('fbHex').value, peso: $('fbPeso').value, tara: $('fbTara').value, precio: $('fbPrecio').value, aviso: $('fbAviso').value };
@@ -859,9 +865,9 @@ function formMov(mid, volver) {
 const FA = {
   color: nombre => pantallaColor(nombre),
   bob: (id, el) => { if (!el.closest('#vColor')) FV.color = null; pantallaBobina(id); },
-  nueva: () => formBobina(), pend: () => pantallaPend(), cambiar: () => elegirBobina(),
-  elegir: id => intentar(async () => { await hacerFil('colocar', { id, ubicacion: 'External Spool' }); history.back(); }),
-  poner: id => intentar(async () => { await hacerFil('colocar', { id, ubicacion: 'External Spool' }); pantallaBobina(id); }),
+  nueva: () => formBobina(), pend: () => pantallaPend(), cambiar: k => elegirBobina(k),
+  elegir: id => intentar(async () => { await hacerFil('colocar', { id, ubicacion: IMPRESORAS[IMPSEL].u }); history.back(); }),
+  poner: (id, el) => intentar(async () => { await hacerFil('colocar', { id, ubicacion: IMPRESORAS[+el.dataset.imp || 0].u }); pantallaBobina(id); }),
   sacar: id => intentar(async () => { await hacerFil('colocar', { id, ubicacion: '' }); pantallaBobina(id); }),
   gasto: id => formGasto(id), queda: id => formQueda(id), pesar: id => formPesar(id), editar: id => formBobina(FIL.bobinas.find(b => b.id === id)),
   terminar: id => { if (confirm('¿Se terminó esta bobina? Sale del stock y de la impresora.')) intentar(async () => { await hacerFil('terminar', { id }); pantallaBobina(id); }); },
