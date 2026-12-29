@@ -162,7 +162,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -916,22 +916,23 @@ async function vistaProductos() {
   try {
     const t = await api('tabla', { nombre: 'Productos' });
     const ix = n => t.titulos.findIndex(h => norm(h) === norm(n));
-    PRODS = t.filas.map(r => ({ fila: r.fila, nombre: r.valores[ix('NOMBRE')], desc: r.valores[ix('DESCRIPCIÓN')], precio: r.valores[ix('PRECIO')], cat: r.valores[ix('CATEGORÍA')], stock: r.valores[ix('STOCK')] === true }));
+    PRODS = t.filas.map(r => ({ fila: r.fila, nombre: r.valores[ix('NOMBRE')], desc: r.valores[ix('DESCRIPCIÓN')], precio: r.valores[ix('PRECIO')], cat: r.valores[ix('CATEGORÍA')], mat: ix('MATERIAL') >= 0 ? r.valores[ix('MATERIAL')] : '', stock: r.valores[ix('STOCK')] === true }));
     $('main').innerHTML = cab('Productos', bt('np', '', 'plus', 'Nuevo producto')) + '<input id="buscar" class="buscar" placeholder="Buscar..."><div id="lp"></div>';
-    const dib = q => { $('lp').innerHTML = PRODS.filter(p => !q || norm(p.nombre + ' ' + p.cat).includes(q)).map(p => `<div class="card pcard"><div><b>${esc(p.nombre)}</b><br><span class="suave sm">${esc(p.cat)} · ${fmt(p.precio)}</span></div><div style="text-align:right"><label class="chk" style="margin:0 0 6px"><input type="checkbox" data-stock="${p.fila}" ${p.stock ? 'checked' : ''}> Con stock</label>${bt('ep', p.fila, 'pencil-outline', '')}${bt('bp', p.fila, 'delete-outline', '')}</div></div>`).join('') || '<p class="suave">Sin productos.</p>'; };
+    const dib = q => { $('lp').innerHTML = PRODS.filter(p => !q || norm(p.nombre + ' ' + p.cat + ' ' + p.mat).includes(q)).map(p => `<div class="card pcard"><div><b>${esc(p.nombre)}</b><br><span class="suave sm">${esc(p.cat)}${p.mat ? ' · ' + esc(p.mat) : ''} · ${fmt(p.precio)}</span></div><div style="text-align:right"><label class="chk" style="margin:0 0 6px"><input type="checkbox" data-stock="${p.fila}" ${p.stock ? 'checked' : ''}> Con stock</label>${bt('ep', p.fila, 'pencil-outline', '')}${bt('bp', p.fila, 'delete-outline', '')}</div></div>`).join('') || '<p class="suave">Sin productos.</p>'; };
     dib(''); $('buscar').oninput = e => dib(norm(e.target.value));
   } catch (e) { falla(e); }
 }
 function formProducto(p) {
   $('main').innerHTML = cab(p ? 'Editar producto' : 'Nuevo producto', '<button class="btn sec" id="cancelar">Cancelar</button>') +
     `<section class="card"><label>Nombre<input id="pn"></label><label>Descripción<input id="pd"></label>
-     <div class="grid2"><label>Precio<input id="pp" type="number" min="0" step="any" inputmode="decimal"></label><label>Categoría<input id="pc" list="lCatP" autocomplete="off" placeholder="Elegí una o escribí una nueva"><datalist id="lCatP">${[...new Set(PRODS.map(x => String(x.cat || '').trim()).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label></div>
+     <div class="grid2"><label>Material<input id="pm" list="lMatP" autocomplete="off" placeholder="PLA, PETG..."><datalist id="lMatP">${[...new Set(['PLA', 'PETG', 'TPU', 'ABS', 'ASA', ...PRODS.map(x => String(x.mat || '').trim()).filter(Boolean)])].sort().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label><label>Precio<input id="pp" type="number" min="0" step="any" inputmode="decimal"></label></div>
+     <div><label>Categoría<input id="pc" list="lCatP" autocomplete="off" placeholder="Elegí una o escribí una nueva"><datalist id="lCatP">${[...new Set(PRODS.map(x => String(x.cat || '').trim()).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label></div>
      <label class="chk"><input type="checkbox" id="ps"> Tiene stock</label></section><p id="msg" class="err"></p><button class="btn full" id="guardar">Guardar</button>`;
-  if (p) { $('pn').value = p.nombre; $('pd').value = p.desc; $('pp').value = p.precio; $('pc').value = p.cat; $('ps').checked = p.stock; }
+  if (p) { $('pn').value = p.nombre; $('pd').value = p.desc; $('pm').value = p.mat || ''; $('pp').value = p.precio; $('pc').value = p.cat; $('ps').checked = p.stock; }
   $('cancelar').onclick = vistaProductos;
   $('guardar').onclick = async () => {
     $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
-    try { await api('guardarProducto', { fila: p ? p.fila : undefined, nombre: $('pn').value, descripcion: $('pd').value, precio: $('pp').value, categoria: $('pc').value, stock: $('ps').checked }); DATOS = null; vistaProductos(); }
+    try { await api('guardarProducto', { fila: p ? p.fila : undefined, nombre: $('pn').value, descripcion: $('pd').value, material: $('pm').value, precio: $('pp').value, categoria: $('pc').value, stock: $('ps').checked }); DATOS = null; vistaProductos(); }
     catch (e) { $('msg').textContent = 'Error: ' + e.message; $('guardar').disabled = false; }
   };
 }
