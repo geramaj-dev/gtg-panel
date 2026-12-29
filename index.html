@@ -162,7 +162,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -199,6 +199,8 @@ $('burger').onclick = () => { $('menu').classList.add('abierto'); $('velo').clas
 $('velo').onclick = () => { $('menu').classList.remove('abierto'); $('velo').classList.remove('on'); };
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-ir]'); if (g) return ir(g.dataset.ir);
+  const sc = e.target.closest('[data-scroll]'); if (sc) { const t = document.getElementById(sc.dataset.scroll); if (t) t.scrollIntoView({ behavior: 'smooth' }); return; }
+  const en = e.target.closest('[data-entregar]'); if (en) return entregarSolo(en.dataset.entregar);
   const b = e.target.closest('[data-f]'); if (b) return abrirForm(b.dataset.f, b.dataset.cod);
   const p = e.target.closest('[data-ped]'); if (p) return editarPedido(p.dataset.ped);
   const a = e.target.closest('[data-act]'); if (a) ACC[a.dataset.act](a.dataset.id);
@@ -239,8 +241,8 @@ function ir(v, noPush) {
 async function vistaInicio() {
   $('main').innerHTML = '<p class="suave">Cargando...</p>';
   try {
-    const [d, tv, res] = await Promise.all([api('datos'), api('tabla', { nombre: 'Ventas' }), api('resumen')]);
-    DATOS = d;
+    const [d, tv, res, fl] = await Promise.all([api('datos'), api('tabla', { nombre: 'Ventas' }), api('resumen'), api('fil', { sub: 'todo', datos: {} }).catch(() => null)]);
+    DATOS = d; if (fl) setFIL(fl);
     const h = d.hoy.split('-'), hoy = `${+h[2]}/${+h[1]}/${+h[0]}`;
     const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'], meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
     const f = new Date(+h[0], +h[1] - 1, +h[2]), hora = new Date().getHours();
@@ -248,24 +250,36 @@ async function vistaInicio() {
     const vh = tv.filas.filter(r => String(r.valores[1]) === hoy), totalHoy = vh.reduce((s, r) => s + (Number(r.valores[4]) || 0), 0);
     const cuenta = e => d.pedidos.filter(p => p.estado === e && String(p.envio).toLowerCase() !== 'entregado').length;
     const porEntregar = d.pedidos.filter(p => ['En Empaquetado', 'Terminado'].includes(p.estado) && String(p.envio).toLowerCase() !== 'entregado').length;
-    const porCobrar = d.pedidos.filter(p => String(p.envio).toLowerCase() !== 'entregado' && !/^pagado/i.test(p.pago)).reduce((s, p) => s + p.total, 0);
+    // Ventas ya registradas por pedido: sirve para no marcar como "sin pagar" un pedido viejo que ya se vendió.
+    const vendidos = new Set(tv.filas.map(r => String(r.valores[6] || '').trim().toUpperCase()).filter(Boolean));
+    const debe = p => !/^pagado/i.test(p.pago) && !vendidos.has(p.codigo);
+    const sinCobrar = d.pedidos.filter(p => norm(p.envio) === 'entregado' && debe(p));
+    const deudaEntregados = sinCobrar.reduce((s, p) => s + p.total, 0);
+    const porCobrar = d.pedidos.filter(debe).reduce((s, p) => s + p.total, 0);
+    const impresoras = !fl ? '' : `<div class="card" style="padding:10px 14px">${IMPRESORAS.map(i => { const b = FIL.bobinas.find(x => x.ubicacion === i.u && x.estado !== 'terminada');
+      return `<div class="fimp" style="cursor:pointer;padding:4px 0" data-ir="Materia"><span class="pt" style="width:14px;height:14px;border-radius:50%;flex:none;background:${b ? esc(b.hex || '#888') : 'transparent'};border:1.5px solid var(--suave)"></span><div><b>${esc(i.n)}</b><div class="suave sm">${b ? `${esc(nomB(b))} · ${esc(b.material)} · ${gTxt(RST[b.id])} (${pctB(b)} %)` : 'Sin bobina elegida'}</div></div><span class="suave sm" style="margin-left:auto">Filamentos <i class="mdi mdi-chevron-right"></i></span></div>`; }).join('')}</div>`;
     const saldo = (res.find(r => norm(r.etiqueta).includes('saldo')) || { valor: 0 }).valor;
     const kt = (t, ic, col, num, sub, lnk) => `<div class="kt"><div class="cab"><span>${t}</span><span class="ic" style="background:${col}22;color:${col}"><i class="mdi mdi-${ic}"></i></span></div><div class="num" style="color:${col}">${num}</div><div class="sub2">${sub}</div>${lnk ? `<a data-ir="${lnk}">Ver detalle</a>` : ''}</div>`;
-    const pend = pendientes();
+    const pend = [...sinCobrar, ...pendientes()];
+    const banner = sinCobrar.length ? `<div class="card" style="border-color:var(--acento2);background:#f5d36b14"><div style="display:flex;align-items:center;gap:10px"><i class="mdi mdi-alert-outline" style="font-size:1.6rem;color:var(--acento2)"></i><div><b style="color:var(--acento2)">${sinCobrar.length === 1 ? '1 pedido entregado sin pagar' : `${sinCobrar.length} pedidos entregados sin pagar`}</b><div class="suave sm">Te deben ${fmt(deudaEntregados)} en total</div></div><button class="btn sec" style="margin-left:auto" data-scroll="pend">Ver</button></div></div>` : '';
     $('main').innerHTML = `<div class="saludo"><div><h1>${saludo}</h1><p>${dias[f.getDay()][0].toUpperCase() + dias[f.getDay()].slice(1)}, ${f.getDate()} de ${meses[f.getMonth()]} de ${f.getFullYear()}</p></div>
         <div><button class="btn" data-f="venta"><i class="mdi mdi-plus"></i> Nueva venta</button> <button class="btn sec" data-f="compra"><i class="mdi mdi-plus"></i> Nuevo gasto</button></div></div>
+      ${impresoras}${banner}
       <div class="card enlace" data-ir="Estadisticas"><i class="mdi mdi-chart-box-outline"></i><span>Ver estadísticas y reportes completos</span><i class="mdi mdi-arrow-right suave"></i></div>
       <p class="suave sm">Resumen de hoy.</p>
       <div class="grid5">
         ${kt('Ventas de hoy', 'cash', 'var(--verde)', fmt(totalHoy), `${vh.length} ${vh.length === 1 ? 'venta realizada' : 'ventas realizadas'}`, 'Ventas')}
         ${kt('Pedidos en fabricación', 'printer-3d', 'var(--acento)', cuenta('En Fabricación'), `${cuenta('Demorado')} demorados`, 'Pedidos')}
         ${kt('Listos para entregar', 'package-variant-closed', 'var(--azul)', porEntregar, 'En empaquetado o terminados', 'Pedidos')}
-        ${kt('Por cobrar', 'wallet-outline', 'var(--acento2)', fmt(porCobrar), 'Pedidos sin pagar ni entregar')}
+        ${kt('Por cobrar', 'wallet-outline', 'var(--acento2)', fmt(porCobrar), 'Incluye los entregados sin pagar')}
         ${kt('Saldo de caja', 'scale-balance', saldo < 0 ? 'var(--rojo)' : 'var(--verde)', fmt(saldo), 'Resumen de amortización', 'Resumen')}
       </div>
-      <h2>Pedidos pendientes (${pend.length})</h2>
-      ${pend.map(p => `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span></div>
-        <div style="text-align:right">${pill(p.estado)}<br><button class="btn" style="margin-top:8px" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Entregar</button></div></div>`).join('') || '<p class="suave">No hay pedidos pendientes.</p>'}`;
+      <h2 id="pend">Pedidos pendientes (${pend.length})</h2>
+      ${pend.map(p => norm(p.envio) === 'entregado'
+        ? `<div class="card pcard" style="border-color:var(--rojo)"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="est r">Entregado · debe ${fmt(p.total)}</span></div>
+        <div style="text-align:right"><button class="btn" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Cobrar</button></div></div>`
+        : `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span></div>
+        <div style="text-align:right">${pill(p.estado)}<br><button class="btn sec" style="margin-top:8px" data-entregar="${esc(p.codigo)}">Solo entregar</button><br><button class="btn" style="margin-top:6px" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Entregar y cobrar</button></div></div>`).join('') || '<p class="suave">No hay pedidos pendientes.</p>'}`;
   } catch (e) { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
@@ -755,6 +769,11 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-mpf]'); if (c) { MPF[c.dataset.mpf] = c.dataset.val; return dibujarMateria(); }
   const a = e.target.closest('[data-fa]'); if (a && FA[a.dataset.fa]) FA[a.dataset.fa](a.dataset.id, a);
 });
+// Entregar sin cobrar: el pedido queda entregado con el pago pendiente.
+function entregarSolo(cod) {
+  if (!confirm(`¿Marcar ${cod} como entregado, sin cobrar todavía? Va a quedar en "Entregados sin pagar" hasta que registres el cobro.`)) return;
+  intentar(async () => { await api('entregarPedido', { codigo: cod, fecha: DATOS.hoy }); DATOS = null; vistaInicio(); });
+}
 const intentar = async fn => { try { await fn(); } catch (e) { alert(e.message); } };
 
 // ----- Pantallas de detalle -----
