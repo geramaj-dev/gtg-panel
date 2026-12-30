@@ -162,7 +162,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -394,14 +394,20 @@ function htmlForm(m) {
     <section class="card" id="secProd"><h2>Productos</h2><div id="lineas"></div>
       <button class="btn sec" style="width:100%" id="mas" type="button">+ Agregar producto</button>
       <div class="total"><span>${t[2]}</span><b id="total">$ 0</b></div><p id="desc" class="sm" style="text-align:right;margin:4px 0 0"></p><p id="desg" class="sm suave" style="text-align:right;margin:4px 0 0"></p></section>
-    ${m !== 'pedido' ? `<section class="card" id="secEnv"><h2>Envío</h2>
+    <section class="card" id="secEnv"><h2>Envío</h2>
       <div class="pagos" style="grid-template-columns:1fr 1fr"><label class="pill"><input type="radio" name="hayEnv" value="no" checked>Sin envío</label><label class="pill"><input type="radio" name="hayEnv" value="si">Con envío</label></div>
       <div id="envCampos" hidden><label>Valor del envío<input id="envVal" type="number" min="0" step="any" inputmode="decimal"></label>
-      <label class="chk" id="envCobrarL"${m === 'venta' ? ' hidden' : ''}><input type="checkbox" id="envCobrar" checked> Cobrar el envío ahora</label>
-      <p id="envNota" class="suave sm"></p></div></section>` : ''}
+      <label class="chk" id="envCobrarL"${m !== 'ventaPedido' ? ' hidden' : ''}><input type="checkbox" id="envCobrar" checked> Cobrar el envío ahora</label>
+      <p id="envNota" class="suave sm"></p></div></section>
     ${m === 'pedido'
       ? `<section class="card"><h2>Estado del pedido</h2><select id="estado">${DATOS.estados.map(e => `<option>${esc(e)}</option>`).join('')}</select>
-         <p class="suave sm">Se sugiere "En Empaquetado" si todos los productos tienen stock, y "En Fabricación" si no. Podés cambiarlo.</p></section>`
+         <p class="suave sm">Se sugiere "En Empaquetado" si todos los productos tienen stock, y "En Fabricación" si no. Podés cambiarlo.</p></section>
+         <section class="card" id="secPagoPed"><h2>¿Ya pagó algo?</h2>
+           <div class="pagos"><label class="pill"><input type="radio" name="quePaga" value="nada" checked>Todavía nada (paga en la entrega)</label>
+           <label class="pill"><input type="radio" name="quePaga" value="pedido">Ya pagó el pedido</label>
+           <label class="pill" id="qpEnvio" hidden><input type="radio" name="quePaga" value="envio">Ya pagó solo el envío</label>
+           <label class="pill" id="qpAmbos" hidden><input type="radio" name="quePaga" value="ambos">Ya pagó pedido y envío</label></div>
+           <div id="medioPed" hidden><h2 style="margin-top:14px">¿Cómo pagó?</h2><div class="pagos">${(DATOS.mediosCobro || DATOS.medios.filter(x => !/entrega/i.test(x))).map(x => `<label class="pill"><input type="radio" name="pago" value="${esc(x)}">${esc(x.replace('Tranferencia', 'Transferencia'))}</label>`).join('')}</div></div></section>`
       : `<section class="card"><h2>Pago</h2><div class="pagos">${(DATOS.mediosCobro || DATOS.medios.filter(x => !/entrega/i.test(x))).map(x => `<label class="pill"><input type="radio" name="pago" value="${esc(x)}">${esc(x.replace('Tranferencia', 'Transferencia'))}</label>`).join('')}</div></section>`}
     <p id="msg" class="err"></p><button id="guardar" class="btn full" type="button">${t[3]}</button>`;
 }
@@ -424,8 +430,9 @@ async function abrirForm(modo, cod) {
     if (c && !$('tel').value) $('tel').value = c.telefono;
   };
   if ($('secEnv')) {
-    document.querySelectorAll('input[name=hayEnv]').forEach(r => r.onchange = () => { $('envCampos').hidden = r.value !== 'si' || !r.checked; calcular(); });
-    $('envVal').oninput = calcular; $('envCobrar').onchange = calcular;
+    document.querySelectorAll('input[name=hayEnv]').forEach(r => r.onchange = () => { $('envCampos').hidden = !(document.querySelector('input[name=hayEnv]:checked').value === 'si'); calcular(); opcionesPago(); });
+    if ($('secPagoPed')) document.querySelectorAll('input[name=quePaga]').forEach(r => r.onchange = opcionesPago);
+    $('envVal').oninput = () => { calcular(); opcionesPago(); }; $('envCobrar').onchange = calcular;
   }
   if (modo === 'ventaPedido') $('codigo').oninput = cargarPedido;
   $('guardar').onclick = guardarForm;
@@ -512,11 +519,19 @@ function envReset(p) {
   $('envNota').textContent = !p || !(p.envioValor > 0) ? '' : pag ? 'El envío ya está pagado: no se cobra de nuevo.' : sol ? 'El pedido ya está pagado: solo se cobra el envío.' : 'Envío a pagar en la entrega.';
   $('secProd').style.display = sol ? 'none' : '';
 }
+function opcionesPago() {   // formulario de pedido: qué opciones de pago se ofrecen
+  if (!$('secPagoPed')) return;
+  const con = document.querySelector('input[name=hayEnv]:checked').value === 'si' && (+$('envVal').value || 0) > 0;
+  $('qpEnvio').hidden = !con; $('qpAmbos').hidden = !con;
+  let q = document.querySelector('input[name=quePaga]:checked');
+  if (!con && q && (q.value === 'envio' || q.value === 'ambos')) { document.querySelector('input[name=quePaga][value=nada]').checked = true; q = null; }
+  $('medioPed').hidden = (document.querySelector('input[name=quePaga]:checked').value === 'nada');
+}
 function envEstado() {
   if (!$('secEnv')) return { valor: 0, cobrar: false, solo: false };
   const hay = document.querySelector('input[name=hayEnv]:checked').value === 'si', valor = hay ? Math.max(0, +$('envVal').value || 0) : 0;
   const ped = MODO === 'ventaPedido' && PEDACT, pag = ped && /^pagado/i.test(String(PEDACT.envioPago));
-  return { hay, valor, cobrar: MODO === 'venta' ? valor > 0 : (valor > 0 && !pag && $('envCobrar').checked), solo: !!(ped && pagadoPed(PEDACT) && envPend(PEDACT)) };
+  return { hay, valor, cobrar: MODO === 'pedido' ? false : MODO === 'venta' ? valor > 0 : (valor > 0 && !pag && $('envCobrar').checked), solo: !!(ped && pagadoPed(PEDACT) && envPend(PEDACT)) };
 }
 let DESC = 0;
 function calcular() {
@@ -528,7 +543,7 @@ function calcular() {
   });
   const ev = envEstado(), prod = ev.solo ? 0 : total, hoy = prod + (ev.cobrar ? ev.valor : 0);
   $('total').textContent = fmt(hoy);
-  if ($('desg')) $('desg').textContent = ev.valor > 0 ? `Productos ${fmt(prod)} + Envío ${fmt(ev.cobrar ? ev.valor : 0)}${ev.cobrar ? '' : ' (el envío no se cobra ahora)'}` : '';
+  if ($('desg')) $('desg').textContent = MODO === 'pedido' ? (ev.valor > 0 ? `Más envío ${fmt(ev.valor)} = total a pagar ${fmt(total + ev.valor)}` : '') : ev.valor > 0 ? `Productos ${fmt(prod)} + Envío ${fmt(ev.cobrar ? ev.valor : 0)}${ev.cobrar ? '' : ' (el envío no se cobra ahora)'}` : '';
   const dd = $('desc');
   if (dd) {
     const esPed = MODO === 'ventaPedido' && PEDACT;
@@ -552,14 +567,15 @@ async function guardarForm() {
     return { nombre: otro ? l.querySelector('.nom').value : (v === '' ? '' : DATOS.productos[v].nombre), esNuevo: otro,
              guardar: l.querySelector('.gua').checked, color: l.querySelector('.col').value.trim(), precio: l.querySelector('.pre').value, cantidad: l.querySelector('.can').value };
   });
-  const ev = envEstado(), pago = document.querySelector('input[name=pago]:checked'), cod = MODO === 'ventaPedido' ? $('codigo').value.trim().toUpperCase() : '';
+  const ev = envEstado(), qp = MODO === 'pedido' ? document.querySelector('input[name=quePaga]:checked').value : 'nada', pago = document.querySelector('input[name=pago]:checked'), cod = MODO === 'ventaPedido' ? $('codigo').value.trim().toUpperCase() : '';
   const err = MODO === 'ventaPedido' && BLOQUEO ? BLOQUEO
     : MODO === 'ventaPedido' && !DATOS.pedidos.some(p => p.codigo === cod) ? 'Elegí un pedido de la lista.'
     : !$('cliente').value.trim() ? 'Falta el nombre del cliente.'
     : !$('fecha').value ? 'Falta la fecha.'
     : !ev.solo && !items.every(i => i.nombre.trim() && i.precio !== '' && +i.cantidad > 0) ? 'Revisá los productos: nombre, precio y cantidad.'
     : ev.hay && !(ev.valor > 0) ? 'Poné el valor del envío o elegí "Sin envío".'
-    : MODO !== 'pedido' && !pago ? 'Elegí el medio de pago.' : '';
+    : MODO !== 'pedido' && !pago ? 'Elegí el medio de pago.'
+    : MODO === 'pedido' && qp !== 'nada' && !pago ? 'Elegí cómo pagó: efectivo o transferencia.' : '';
   $('msg').textContent = err;
   if (err) return;
   $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
@@ -567,8 +583,8 @@ async function guardarForm() {
   try {
     if (MODO === 'editarVenta') { await api('editarVenta', { ...base, id: EDIT_ID, medioPago: pago.value }); ir('Ventas'); return; }
     if (MODO === 'pedido') {
-      const r = await api('guardarPedido', { ...base, estado: $('estado').value });
-      listo('Pedido guardado', r.codigo, 'Este es el código para que el cliente consulte el estado.', 'Presupuesto', r.total);
+      const r = await api('guardarPedido', { ...base, estado: $('estado').value, envioValor: ev.valor, pedidoPagado: qp === 'pedido' || qp === 'ambos', envioPagado: qp === 'envio' || qp === 'ambos', medioPago: pago ? pago.value : '' });
+      listo('Pedido guardado', r.codigo, 'Este es el código para que el cliente consulte el estado.' + (r.idVenta ? ` Se registró el pago (${r.idVenta}).` : ''), r.aPagar > 0 ? 'Falta pagar' : 'Pagado', r.aPagar);
     } else {
       const r = await api('guardarVenta', { ...base, medioPago: pago.value, codigoPedido: cod, envioValor: ev.valor, cobraEnvio: ev.cobrar, soloEnvio: ev.solo, descuento: DESC });
       listo(ev.solo ? 'Envío cobrado' : 'Venta guardada', r.idVenta, r.codigo ? (ev.solo ? `Envío del pedido ${r.codigo} cobrado y pedido entregado.` : `Pedido ${r.codigo} marcado como entregado.`) : 'Venta sin pedido.', 'Cobrado', r.cobrado);
