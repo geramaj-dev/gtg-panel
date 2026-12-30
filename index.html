@@ -162,10 +162,10 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
-const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
-const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
+const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Envios','truck-delivery-outline','Envíos'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
+const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Envios:'Envíos', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
 let PEDACT = null, GTIT = [], GASTOS = [], PRODS = [], CLIS = [], VENTAS = [], EDIT_ID = '', PEDIDOS = [], BLOQUEO = '', CLAVE = '', DATOS = null, MODO = '', VISTA = 'inicio', ORIGEN = 'inicio', estadoTocado = false;
 const $ = id => document.getElementById(id);
 const fmt = n => '$ ' + Number(n || 0).toLocaleString('es-AR');
@@ -234,7 +234,7 @@ function ir(v, noPush) {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('tituloTop').textContent = v === 'inicio' ? 'GTG 3D' : TITULOS[v];
   $('menu').classList.remove('abierto'); $('velo').classList.remove('on');
-  ({ inicio: vistaInicio, Pedidos: vistaPedidos, Ventas: vistaVentas, Gastos: vistaGastos, Materia: vistaMateria, Productos: vistaProductos, Clientes: vistaClientes, Estadisticas: vistaStats, Resumen: vistaResumen })[v]();
+  ({ inicio: vistaInicio, Pedidos: vistaPedidos, Ventas: vistaVentas, Envios: vistaEnvios, Gastos: vistaGastos, Materia: vistaMateria, Productos: vistaProductos, Clientes: vistaClientes, Estadisticas: vistaStats, Resumen: vistaResumen })[v]();
 }
 
 // ===== Inicio =====
@@ -662,6 +662,40 @@ function barras(datos) {
   return datos.map(d => `<div class="bar"><span>${esc(d[0])}</span><div class="bw"><div style="width:${Math.abs(d[1]) / max * 100}%;background:${d[1] < 0 ? '#ef4444' : 'var(--acento)'}"></div></div><b>${fmt(d[1])}</b></div>`).join('') || '<p class="suave">Sin datos todavía.</p>';
 }
 
+
+// ===== Envíos =====
+let ENV_F = 'desp';
+const envEntregado = p => norm(p.envio) === 'entregado';
+const ENV_FILTROS = { desp: ['Por despachar', p => !envEntregado(p)], cobrar: ['Envío sin cobrar', p => envPend(p)], entr: ['Entregados', p => envEntregado(p)] };
+function envCard(p) {
+  const ent = envEntregado(p), pp = pagadoPed(p), ep = envPend(p), nada = yaCobrado(p), cod = esc(p.codigo);
+  const chip = (ok, t) => `<span class="est ${ok ? 'v' : 'o'}">${t}</span>`;
+  const aCobrar = pp ? p.envioValor : p.total + (ep ? p.envioValor : 0);
+  const principal = !nada
+    ? `<button class="btn" style="flex:1 1 100%" data-f="ventaPedido" data-cod="${cod}">${pp ? 'Cobrar envío' : 'Cobrar'}${ent ? '' : ' y entregar'} ${fmt(aCobrar)}</button>`
+    : (!ent ? `<button class="btn" style="flex:1 1 100%" data-entregar="${cod}">Entregar</button>` : '');
+  const chicos = (ep && !(ent && pp) ? `<button class="btn sec" style="flex:1" data-act="envcobrar" data-id="${cod}">Cobrar solo el envío</button>` : '') + (!ent && !nada ? `<button class="btn sec" style="flex:1" data-entregar="${cod}">Solo entregar</button>` : '');
+  return `<div class="card" id="env-${cod}"><div class="pcard"><div><b>${cod}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">Envío ${fmt(p.envioValor)}</span></div>${pill(p.estado)}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">${chip(pp, pp ? 'Pedido pagado' : 'Pedido sin pagar')}${chip(!ep, !ep ? 'Envío pagado' : 'Envío: pagar en entrega')}${ent ? '<span class="est v">Entregado</span>' : ''}</div>
+    <div class="acc-env" style="display:flex;gap:8px;flex-wrap:wrap">${principal}${chicos}</div></div>`;
+}
+function dibujarEnvios() {
+  const todos = DATOS.pedidos.filter(p => (p.envioValor || 0) > 0), f = ENV_FILTROS[ENV_F], lista = todos.filter(f[1]).reverse();
+  $('envChips').innerHTML = Object.entries(ENV_FILTROS).map(([k, v]) => `<button class="btn ${k === ENV_F ? '' : 'sec'}" data-act="envf" data-id="${k}">${v[0]} (${todos.filter(v[1]).length})</button>`).join('');
+  $('envLista').innerHTML = lista.length ? lista.map(envCard).join('') : '<p class="suave sm">No hay pedidos en esta lista.</p>';
+}
+async function vistaEnvios() {
+  cargando();
+  try { DATOS = await api('datos'); } catch (e) { return falla(e); }
+  const todos = DATOS.pedidos.filter(p => (p.envioValor || 0) > 0);
+  const debeEnv = todos.filter(envPend).reduce((s, p) => s + p.envioValor, 0), porDesp = todos.filter(p => !envEntregado(p)).length;
+  $('main').innerHTML = cab('Envíos', '<button class="btn" data-f="pedido">+ Nuevo pedido</button>') +
+    `<div class="grid2"><div class="card"><span class="suave sm">Envíos por cobrar</span><br><b style="font-size:1.4rem;color:var(--acento2)">${fmt(debeEnv)}</b></div>
+     <div class="card"><span class="suave sm">Por despachar</span><br><b style="font-size:1.4rem">${porDesp}</b></div></div>
+     <div id="envChips" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"></div><div id="envLista"></div>`;
+  dibujarEnvios();
+}
+
 // ===== Ventas con su detalle =====
 const vCard = v => `<div class="card"><div class="pcard"><div><b>${esc(v.id)}</b> · ${esc(v.fecha)} · ${esc(v.cliente)}<br><span class="suave sm">${esc(pagoTxt(v.pago))}${v.cod ? ' · pedido ' + esc(v.cod) : ''}${v.envio ? ' · envío ' + fmt(v.envio) : ''}${v.desc > 0 ? ' · descuento ' + fmt(v.desc) : ''}</span></div><b style="color:var(--acento2)">${fmt(v.total + v.envio)}</b></div>
   <div class="suave sm" style="margin:8px 0">${v.items.map(i => `${i[6]} × ${esc(i[4])}${i[8] ? ' (' + esc(i[8]) + ')' : ''} — ${fmt(i[5])}`).join('<br>') || 'Sin productos cargados'}</div>
@@ -829,8 +863,8 @@ document.addEventListener('click', e => {
 });
 // Entregar sin cobrar: el pedido queda entregado con el pago pendiente.
 function entregarSolo(cod) {
-  if (!confirm(`¿Marcar ${cod} como entregado, sin cobrar todavía? Va a quedar en "Entregados sin pagar" hasta que registres el cobro.`)) return;
-  intentar(async () => { await api('entregarPedido', { codigo: cod, fecha: DATOS.hoy }); DATOS = null; vistaInicio(); });
+  if (!confirm(`¿Marcar ${cod} como entregado, sin cobrar todavía? Lo que falte cobrar queda pendiente hasta que registres el cobro.`)) return;
+  intentar(async () => { await api('entregarPedido', { codigo: cod, fecha: DATOS.hoy }); DATOS = null; (VISTA === 'Envios' ? vistaEnvios : vistaInicio)(); });
 }
 const intentar = async fn => { try { await fn(); } catch (e) { alert(e.message); } };
 
@@ -1060,6 +1094,9 @@ async function vistaResumen() {
 // ===== Acciones de botones (editar, borrar, nuevo) =====
 const porFila = (lista, id) => lista.find(x => String(x.fila) === String(id));
 const ACC = {
+  envf: id => { ENV_F = id; dibujarEnvios(); },
+  envcobrar: cod => { const z = document.querySelector(`#env-${cod} .acc-env`); if (z) z.innerHTML = `<span class="suave sm" style="flex:1 1 100%">¿Cómo pagó el envío?</span><button class="btn" style="flex:1" data-act="envpago" data-id="${cod}|Pagado en Efectivo">Efectivo</button><button class="btn" style="flex:1" data-act="envpago" data-id="${cod}|Pagado por Tranferencia">Transferencia</button><button class="btn sec" style="flex:1" data-act="envf" data-id="${ENV_F}">Cancelar</button>`; },
+  envpago: s => { const [cod, medio] = s.split('|'); intentar(async () => { await api('cobrarEnvio', { codigo: cod, medioPago: medio, fecha: DATOS.hoy }); vistaEnvios(); }); },
   ev: id => editarVentaUI(id), bv: id => borrarVentaUI(id),
   eg: async id => { ORIGEN = 'Gastos'; try { DATOS = await api('datos'); } catch (e) { return alert(e.message); } formCompra(porFila(GASTOS, id)); },
   bg: async id => { if (!confirm('¿Borrar esta compra o gasto?')) return; try { await api('borrarGasto', { fila: +id }); vistaGastos(); } catch (e) { alert(e.message); } },
