@@ -162,7 +162,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Envios','truck-delivery-outline','Envíos'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Envios:'Envíos', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -252,10 +252,13 @@ async function vistaInicio() {
     const porEntregar = d.pedidos.filter(p => ['En Empaquetado', 'Terminado'].includes(p.estado) && String(p.envio).toLowerCase() !== 'entregado').length;
     // Ventas ya registradas por pedido: sirve para no marcar como "sin pagar" un pedido viejo que ya se vendió.
     const vendidos = new Set(tv.filas.filter(r => (Number(r.valores[4]) || 0) > 0).map(r => String(r.valores[6] || '').trim().toUpperCase()).filter(Boolean));
-    const debe = p => !/^pagado/i.test(p.pago) && !vendidos.has(p.codigo);
+    const debePed = p => !pagadoPed(p) && !vendidos.has(p.codigo);          // el pedido todavía no se cobró
+    const montoPed = p => debePed(p) ? p.total : 0, montoEnv = p => envPend(p) ? p.envioValor : 0;   // lo que falta: pedido y envío por separado
+    const monto = p => montoPed(p) + montoEnv(p), debe = p => monto(p) > 0;
+    const falta = p => debe(p) ? `${debePed(p) ? 'pedido ' + fmt(p.total) : ''}${debePed(p) && envPend(p) ? ' + ' : ''}${envPend(p) ? 'envío ' + fmt(p.envioValor) : ''}` : '';
     const sinCobrar = d.pedidos.filter(p => norm(p.envio) === 'entregado' && debe(p));
-    const deudaEntregados = sinCobrar.reduce((s, p) => s + p.total, 0);
-    const porCobrar = d.pedidos.filter(debe).reduce((s, p) => s + p.total, 0);
+    const deudaEntregados = sinCobrar.reduce((s, p) => s + monto(p), 0);
+    const cobrarPed = d.pedidos.reduce((s, p) => s + montoPed(p), 0), cobrarEnv = d.pedidos.reduce((s, p) => s + montoEnv(p), 0), porCobrar = cobrarPed + cobrarEnv;
     const impresoras = !fl ? '' : `<div class="card" style="padding:10px 14px">${IMPRESORAS.map(i => { const b = FIL.bobinas.find(x => x.ubicacion === i.u && x.estado !== 'terminada');
       return `<div class="fimp" style="cursor:pointer;padding:4px 0" data-ir="Materia"><span class="pt" style="width:14px;height:14px;border-radius:50%;flex:none;background:${b ? esc(b.hex || '#888') : 'transparent'};border:1.5px solid var(--suave)"></span><div><b>${esc(i.n)}</b><div class="suave sm">${b ? `${esc(nomB(b))} · ${esc(b.material)} · ${gTxt(RST[b.id])} (${pctB(b)} %)` : 'Sin bobina elegida'}</div></div><span class="suave sm" style="margin-left:auto">Filamentos <i class="mdi mdi-chevron-right"></i></span></div>`; }).join('')}</div>`;
     const saldo = (res.find(r => norm(r.etiqueta).includes('saldo')) || { valor: 0 }).valor;
@@ -271,15 +274,17 @@ async function vistaInicio() {
         ${kt('Ventas de hoy', 'cash', 'var(--verde)', fmt(totalHoy), `${vh.length} ${vh.length === 1 ? 'venta realizada' : 'ventas realizadas'}`, 'Ventas')}
         ${kt('Pedidos en fabricación', 'printer-3d', 'var(--acento)', cuenta('En Fabricación'), `${cuenta('Demorado')} demorados`, 'Pedidos')}
         ${kt('Listos para entregar', 'package-variant-closed', 'var(--azul)', porEntregar, 'En empaquetado o terminados', 'Pedidos')}
-        ${kt('Por cobrar', 'wallet-outline', 'var(--acento2)', fmt(porCobrar), 'Incluye los entregados sin pagar')}
+        ${kt('Por cobrar', 'wallet-outline', 'var(--acento2)', fmt(porCobrar), `Pedidos ${fmt(cobrarPed)} · envíos ${fmt(cobrarEnv)}`)}
         ${kt('Saldo de caja', 'scale-balance', saldo < 0 ? 'var(--rojo)' : 'var(--verde)', fmt(saldo), 'Resumen de amortización', 'Resumen')}
       </div>
       <h2 id="pend">Pedidos pendientes (${pend.length})</h2>
       ${pend.map(p => norm(p.envio) === 'entregado'
-        ? `<div class="card pcard" style="border-color:var(--rojo)"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="est r">Entregado · debe ${fmt(p.total)}</span></div>
+        ? `<div class="card pcard" style="border-color:var(--rojo)"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="est r">Entregado · debe ${fmt(monto(p))}</span><br><span class="suave sm">${falta(p)}</span></div>
         <div style="text-align:right"><button class="btn" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Cobrar</button></div></div>`
-        : `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span></div>
-        <div style="text-align:right">${pill(p.estado)}<br><button class="btn sec" style="margin-top:8px" data-entregar="${esc(p.codigo)}">Solo entregar</button><br><button class="btn" style="margin-top:6px" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Entregar y cobrar</button></div></div>`).join('') || '<p class="suave">No hay pedidos pendientes.</p>'}`;
+        : `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${debe(p) ? 'Falta cobrar ' + fmt(monto(p)) + ' (' + falta(p) + ')' : 'Todo pagado'}</span></div>
+        <div style="text-align:right">${pill(p.estado)}<br>${debe(p)
+          ? `<button class="btn sec" style="margin-top:8px" data-entregar="${esc(p.codigo)}">Solo entregar</button><br><button class="btn" style="margin-top:6px" data-f="ventaPedido" data-cod="${esc(p.codigo)}">${pagadoPed(p) ? 'Entregar y cobrar envío' : 'Entregar y cobrar'}</button>`
+          : `<button class="btn" style="margin-top:8px" data-entregar="${esc(p.codigo)}">Entregar</button>`}</div></div>`).join('') || '<p class="suave">No hay pedidos pendientes.</p>'}`;
   } catch (e) { $('main').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
