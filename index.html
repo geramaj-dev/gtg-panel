@@ -162,7 +162,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -251,7 +251,7 @@ async function vistaInicio() {
     const cuenta = e => d.pedidos.filter(p => p.estado === e && String(p.envio).toLowerCase() !== 'entregado').length;
     const porEntregar = d.pedidos.filter(p => ['En Empaquetado', 'Terminado'].includes(p.estado) && String(p.envio).toLowerCase() !== 'entregado').length;
     // Ventas ya registradas por pedido: sirve para no marcar como "sin pagar" un pedido viejo que ya se vendió.
-    const vendidos = new Set(tv.filas.map(r => String(r.valores[6] || '').trim().toUpperCase()).filter(Boolean));
+    const vendidos = new Set(tv.filas.filter(r => (Number(r.valores[4]) || 0) > 0).map(r => String(r.valores[6] || '').trim().toUpperCase()).filter(Boolean));
     const debe = p => !/^pagado/i.test(p.pago) && !vendidos.has(p.codigo);
     const sinCobrar = d.pedidos.filter(p => norm(p.envio) === 'entregado' && debe(p));
     const deudaEntregados = sinCobrar.reduce((s, p) => s + p.total, 0);
@@ -305,7 +305,9 @@ async function vistaTabla(nombre) {
 }
 
 // ===== Pedidos (agrupados por estado) =====
-const yaCobrado = p => String(p.envio).toLowerCase() === 'entregado' && /^pagado/i.test(String(p.pago));
+const pagadoPed = p => /^pagado/i.test(String(p.pago));
+const envPend = p => (p.envioValor || 0) > 0 && !/^pagado/i.test(String(p.envioPago));
+const yaCobrado = p => pagadoPed(p) && !envPend(p);   // no queda nada por cobrar (ni pedido ni envío)
 const pendientes = () => DATOS.pedidos.filter(p => String(p.envio).toLowerCase() !== 'entregado');
 const iso = s => { const m = String(s).match(/^(\d+)\/(\d+)\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
 const pCard = p => `<div class="card pcard" data-ped="${esc(p.codigo)}" style="cursor:pointer"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${esc(p.fecha)} · ${fmt(p.total)}${p.pago ? ' · ' + esc(p.pago) : ''}</span></div>${pill(p.estado)}</div>`;
@@ -374,8 +376,8 @@ async function editarPedido(cod) {
 // ===== Formularios =====
 const T = {
   pedido:      ['Nuevo pedido', 'Fecha del pedido', 'Presupuesto', 'Guardar pedido'],
-  ventaPedido: ['Venta desde un pedido', 'Fecha de la venta', 'Total', 'Registrar venta y marcar entregado'],
-  venta:       ['Venta sin pedido', 'Fecha de la venta', 'Total', 'Guardar venta']
+  ventaPedido: ['Venta desde un pedido', 'Fecha de la venta', 'Total a cobrar', 'Registrar venta y marcar entregado'],
+  venta:       ['Venta sin pedido', 'Fecha de la venta', 'Total a cobrar', 'Guardar venta']
 };
 
 function htmlForm(m) {
@@ -389,9 +391,14 @@ function htmlForm(m) {
       <datalist id="lCli">${DATOS.clientes.map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist>
       <div id="tag" class="tag"></div>
       <label>${t[1]}<input id="fecha" type="date"></label></section>
-    <section class="card"><h2>Productos</h2><div id="lineas"></div>
+    <section class="card" id="secProd"><h2>Productos</h2><div id="lineas"></div>
       <button class="btn sec" style="width:100%" id="mas" type="button">+ Agregar producto</button>
-      <div class="total"><span>${t[2]}</span><b id="total">$ 0</b></div><p id="desc" class="sm" style="text-align:right;margin:4px 0 0"></p></section>
+      <div class="total"><span>${t[2]}</span><b id="total">$ 0</b></div><p id="desc" class="sm" style="text-align:right;margin:4px 0 0"></p><p id="desg" class="sm suave" style="text-align:right;margin:4px 0 0"></p></section>
+    ${m !== 'pedido' ? `<section class="card" id="secEnv"><h2>Envío</h2>
+      <div class="pagos" style="grid-template-columns:1fr 1fr"><label class="pill"><input type="radio" name="hayEnv" value="no" checked>Sin envío</label><label class="pill"><input type="radio" name="hayEnv" value="si">Con envío</label></div>
+      <div id="envCampos" hidden><label>Valor del envío<input id="envVal" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label class="chk" id="envCobrarL"${m === 'venta' ? ' hidden' : ''}><input type="checkbox" id="envCobrar" checked> Cobrar el envío ahora</label>
+      <p id="envNota" class="suave sm"></p></div></section>` : ''}
     ${m === 'pedido'
       ? `<section class="card"><h2>Estado del pedido</h2><select id="estado">${DATOS.estados.map(e => `<option>${esc(e)}</option>`).join('')}</select>
          <p class="suave sm">Se sugiere "En Empaquetado" si todos los productos tienen stock, y "En Fabricación" si no. Podés cambiarlo.</p></section>`
@@ -416,6 +423,10 @@ async function abrirForm(modo, cod) {
     $('tag').textContent = !n ? '' : c ? 'Cliente existente' : 'Cliente nuevo: se va a guardar';
     if (c && !$('tel').value) $('tel').value = c.telefono;
   };
+  if ($('secEnv')) {
+    document.querySelectorAll('input[name=hayEnv]').forEach(r => r.onchange = () => { $('envCampos').hidden = r.value !== 'si' || !r.checked; calcular(); });
+    $('envVal').oninput = calcular; $('envCobrar').onchange = calcular;
+  }
   if (modo === 'ventaPedido') $('codigo').oninput = cargarPedido;
   $('guardar').onclick = guardarForm;
   agregarLinea();
@@ -424,10 +435,10 @@ async function abrirForm(modo, cod) {
 
 async function cargarPedido() {
   const cod = $('codigo').value.trim().toUpperCase(), p = DATOS.pedidos.find(x => x.codigo === cod);
-  $('tagPed').textContent = ''; $('aviso').innerHTML = ''; BLOQUEO = ''; PEDACT = p || null; calcular();
+  $('tagPed').textContent = ''; $('aviso').innerHTML = ''; BLOQUEO = ''; PEDACT = p || null; envReset(p); calcular();
   if (!p) return;
   $('cliente').value = p.cliente; $('tel').value = p.telefono;
-  if (yaCobrado(p)) { BLOQUEO = 'Este pedido ya figura como pagado y entregado: no se puede cobrar de nuevo.'; $('tagPed').textContent = BLOQUEO; return; }
+  if (yaCobrado(p)) { BLOQUEO = 'Este pedido ya está pagado' + (p.envioValor > 0 ? ' (con su envío)' : '') + ': no hay nada que cobrar. Si falta entregarlo, usá "Solo entregar" en Inicio.'; $('tagPed').textContent = BLOQUEO; return; }
   if (!DATOS.entregables.includes(p.estado)) {
     BLOQUEO = `El pedido aún figura en "${p.estado}". Pasalo a Terminado para poder cobrarlo.`;
     $('tagPed').textContent = BLOQUEO;
@@ -438,7 +449,7 @@ async function cargarPedido() {
     };
     return;
   }
-  $('tagPed').textContent = `Pedido de ${p.cliente} · ${p.estado} · presupuesto ${fmt(p.presupuesto)}`;
+  $('tagPed').textContent = `Pedido de ${p.cliente} · ${p.estado} · presupuesto ${fmt(p.presupuesto)}${pagadoPed(p) && envPend(p) ? ' · pedido ya pagado: solo falta cobrar el envío' : ''}`;
   try {
     const its = await api('itemsPedido', { codigo: cod });
     if ($('codigo').value.trim().toUpperCase() !== cod) return;
@@ -491,6 +502,23 @@ function sugerirEstado() {
   if (v.length) $('estado').value = v.every(x => x !== 'otro' && DATOS.productos[x].stock) ? 'En Empaquetado' : 'En Fabricación';
 }
 
+function envReset(p) {
+  if (!$('secEnv')) return;
+  const sol = MODO === 'ventaPedido' && p && pagadoPed(p) && envPend(p), pag = p && /^pagado/i.test(String(p.envioPago));
+  document.querySelector(`input[name=hayEnv][value=${p && p.envioValor > 0 ? 'si' : 'no'}]`).checked = true;
+  $('envCampos').hidden = !(p && p.envioValor > 0);
+  $('envVal').value = p && p.envioValor > 0 ? p.envioValor : '';
+  $('envVal').disabled = !!pag; $('envCobrar').checked = !pag; $('envCobrar').disabled = !!pag;
+  $('envNota').textContent = !p || !(p.envioValor > 0) ? '' : pag ? 'El envío ya está pagado: no se cobra de nuevo.' : sol ? 'El pedido ya está pagado: solo se cobra el envío.' : 'Envío a pagar en la entrega.';
+  $('secProd').style.display = sol ? 'none' : '';
+}
+function envEstado() {
+  if (!$('secEnv')) return { valor: 0, cobrar: false, solo: false };
+  const hay = document.querySelector('input[name=hayEnv]:checked').value === 'si', valor = hay ? Math.max(0, +$('envVal').value || 0) : 0;
+  const ped = MODO === 'ventaPedido' && PEDACT, pag = ped && /^pagado/i.test(String(PEDACT.envioPago));
+  return { hay, valor, cobrar: MODO === 'venta' ? valor > 0 : (valor > 0 && !pag && $('envCobrar').checked), solo: !!(ped && pagadoPed(PEDACT) && envPend(PEDACT)) };
+}
+let DESC = 0;
 function calcular() {
   let total = 0, lista = 0, conLista = false;
   document.querySelectorAll('.linea').forEach(l => {
@@ -498,11 +526,14 @@ function calcular() {
     l.querySelector('.sub').textContent = fmt(s); total += s;
     if (l.dataset.lista) { lista += (+l.dataset.lista || 0) * c; conLista = true; } else lista += s;
   });
-  $('total').textContent = fmt(total);
+  const ev = envEstado(), prod = ev.solo ? 0 : total, hoy = prod + (ev.cobrar ? ev.valor : 0);
+  $('total').textContent = fmt(hoy);
+  if ($('desg')) $('desg').textContent = ev.valor > 0 ? `Productos ${fmt(prod)} + Envío ${fmt(ev.cobrar ? ev.valor : 0)}${ev.cobrar ? '' : ' (el envío no se cobra ahora)'}` : '';
   const dd = $('desc');
   if (dd) {
     const esPed = MODO === 'ventaPedido' && PEDACT;
-    const b = esPed ? PEDACT.presupuesto : (MODO === 'venta' && conLista ? lista : null), de = esPed ? 'el presupuesto' : 'el precio de lista';
+    const b = ev.solo ? null : esPed ? PEDACT.presupuesto : (MODO === 'venta' && conLista ? lista : null), de = esPed ? 'el presupuesto' : 'el precio de lista';
+    DESC = b === null ? 0 : Math.max(0, b - total);
     dd.innerHTML = b === null || total === b ? '' : total < b ? `<span style="color:var(--acento2)">Descuento ${fmt(b - total)} sobre ${de} de ${fmt(b)}</span>` : `<span style="color:var(--verde)">${fmt(total - b)} más que ${de} de ${fmt(b)}</span>`;
   }
 }
@@ -521,12 +552,13 @@ async function guardarForm() {
     return { nombre: otro ? l.querySelector('.nom').value : (v === '' ? '' : DATOS.productos[v].nombre), esNuevo: otro,
              guardar: l.querySelector('.gua').checked, color: l.querySelector('.col').value.trim(), precio: l.querySelector('.pre').value, cantidad: l.querySelector('.can').value };
   });
-  const pago = document.querySelector('input[name=pago]:checked'), cod = MODO === 'ventaPedido' ? $('codigo').value.trim().toUpperCase() : '';
+  const ev = envEstado(), pago = document.querySelector('input[name=pago]:checked'), cod = MODO === 'ventaPedido' ? $('codigo').value.trim().toUpperCase() : '';
   const err = MODO === 'ventaPedido' && BLOQUEO ? BLOQUEO
     : MODO === 'ventaPedido' && !DATOS.pedidos.some(p => p.codigo === cod) ? 'Elegí un pedido de la lista.'
     : !$('cliente').value.trim() ? 'Falta el nombre del cliente.'
     : !$('fecha').value ? 'Falta la fecha.'
-    : !items.every(i => i.nombre.trim() && i.precio !== '' && +i.cantidad > 0) ? 'Revisá los productos: nombre, precio y cantidad.'
+    : !ev.solo && !items.every(i => i.nombre.trim() && i.precio !== '' && +i.cantidad > 0) ? 'Revisá los productos: nombre, precio y cantidad.'
+    : ev.hay && !(ev.valor > 0) ? 'Poné el valor del envío o elegí "Sin envío".'
     : MODO !== 'pedido' && !pago ? 'Elegí el medio de pago.' : '';
   $('msg').textContent = err;
   if (err) return;
@@ -538,8 +570,8 @@ async function guardarForm() {
       const r = await api('guardarPedido', { ...base, estado: $('estado').value });
       listo('Pedido guardado', r.codigo, 'Este es el código para que el cliente consulte el estado.', 'Presupuesto', r.total);
     } else {
-      const r = await api('guardarVenta', { ...base, medioPago: pago.value, codigoPedido: cod });
-      listo('Venta guardada', r.idVenta, r.codigo ? `Pedido ${r.codigo} marcado como entregado.` : 'Venta sin pedido.', 'Total', r.total);
+      const r = await api('guardarVenta', { ...base, medioPago: pago.value, codigoPedido: cod, envioValor: ev.valor, cobraEnvio: ev.cobrar, soloEnvio: ev.solo, descuento: DESC });
+      listo(ev.solo ? 'Envío cobrado' : 'Venta guardada', r.idVenta, r.codigo ? (ev.solo ? `Envío del pedido ${r.codigo} cobrado y pedido entregado.` : `Pedido ${r.codigo} marcado como entregado.`) : 'Venta sin pedido.', 'Cobrado', r.cobrado);
     }
   } catch (e) { $('msg').textContent = 'Error: ' + e.message; $('guardar').disabled = false; }
 }
@@ -615,7 +647,7 @@ function barras(datos) {
 }
 
 // ===== Ventas con su detalle =====
-const vCard = v => `<div class="card"><div class="pcard"><div><b>${esc(v.id)}</b> · ${esc(v.fecha)} · ${esc(v.cliente)}<br><span class="suave sm">${esc(pagoTxt(v.pago))}${v.cod ? ' · pedido ' + esc(v.cod) : ''}</span></div><b style="color:var(--acento2)">${fmt(v.total)}</b></div>
+const vCard = v => `<div class="card"><div class="pcard"><div><b>${esc(v.id)}</b> · ${esc(v.fecha)} · ${esc(v.cliente)}<br><span class="suave sm">${esc(pagoTxt(v.pago))}${v.cod ? ' · pedido ' + esc(v.cod) : ''}${v.envio ? ' · envío ' + fmt(v.envio) : ''}${v.desc > 0 ? ' · descuento ' + fmt(v.desc) : ''}</span></div><b style="color:var(--acento2)">${fmt(v.total + v.envio)}</b></div>
   <div class="suave sm" style="margin:8px 0">${v.items.map(i => `${i[6]} × ${esc(i[4])}${i[8] ? ' (' + esc(i[8]) + ')' : ''} — ${fmt(i[5])}`).join('<br>') || 'Sin productos cargados'}</div>
   ${bt('ev', v.id, 'pencil-outline', 'Editar')}${bt('bv', v.id, 'delete-outline', 'Borrar')}</div>`;
 
@@ -625,8 +657,9 @@ async function vistaVentas() {
     const [tv, ti] = await Promise.all([api('tabla', { nombre: 'Ventas' }), api('tabla', { nombre: 'Items' })]);
     const items = {};
     ti.filas.forEach(r => { const v = r.valores; if (v[0] === 'Venta') (items[v[1]] = items[v[1]] || []).push(v); });
-    VENTAS = tv.filas.slice().reverse().map(r => { const v = r.valores; return { fila: r.fila, id: v[0], fecha: v[1], cliente: v[2], tel: v[3], total: Number(v[4]) || 0, pago: v[5], cod: v[6], items: items[v[0]] || [] }; });
-    const total = VENTAS.reduce((s, v) => s + v.total, 0);
+    const ix = t => (tv.titulos || []).findIndex(x => norm(x) === norm(t)), iE = ix('Envío'), iD = ix('Descuento');
+    VENTAS = tv.filas.slice().reverse().map(r => { const v = r.valores; return { fila: r.fila, id: v[0], fecha: v[1], cliente: v[2], tel: v[3], total: Number(v[4]) || 0, pago: v[5], cod: v[6], envio: iE >= 0 ? Number(v[iE]) || 0 : 0, desc: iD >= 0 ? Number(v[iD]) || 0 : 0, items: items[v[0]] || [] }; });
+    const total = VENTAS.reduce((s, v) => s + v.total + v.envio, 0);
     $('main').innerHTML = cab('Ventas y detalle', '<button class="btn" data-f="ventaPedido">+ Desde pedido</button><button class="btn" data-f="venta" style="margin-left:8px">+ Sin pedido</button>') +
       `<div class="card"><span class="suave sm">Total de dinero por ventas (${VENTAS.length} ventas)</span><br><b style="font-size:1.6rem;color:var(--acento)">${fmt(total)}</b></div><div id="lv"></div><button class="btn sec" id="mv" style="width:100%"></button>`;
     paginar($('lv'), $('mv'), VENTAS, vCard);
@@ -640,6 +673,7 @@ async function editarVentaUI(id) {
   $('main').innerHTML = htmlForm('venta');
   document.querySelector('#main h1').textContent = 'Editar venta ' + id;
   $('guardar').textContent = 'Guardar cambios';
+  if ($('secEnv')) $('secEnv').remove();
   $('fecha').value = iso(v.fecha); $('cliente').value = v.cliente; $('tel').value = v.tel;
   const r = [...document.querySelectorAll('input[name=pago]')].find(x => x.value === v.pago); if (r) r.checked = true;
   $('cancelar').onclick = () => ir('Ventas'); $('mas').onclick = () => agregarLinea();
