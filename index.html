@@ -117,6 +117,10 @@
   .kt a { color:var(--acento); cursor:pointer; font-weight:600; font-size:.9rem; margin-top:6px; }
   .saludo { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
   .saludo p { margin:4px 0 0; color:var(--suave); }
+  .accesos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; max-width:560px; margin-bottom:16px; }
+  .accesos button { background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:14px 6px; color:var(--texto); font:inherit; font-size:.88rem; font-weight:600; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .accesos button i { font-size:1.7rem; color:var(--acento); }
+  .accesos button:active, .accesos button:hover { border-color:var(--acento); background:#241c3a; }
   .enlace { display:flex; align-items:center; gap:12px; padding:14px 16px; margin-bottom:16px; cursor:pointer; }
   .enlace i:first-child { background:rgba(167,139,250,.16); color:var(--acento); border-radius:9px; width:36px; height:36px; display:grid; place-items:center; }
   .enlace span { flex:1; }
@@ -162,7 +166,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Envios','truck-delivery-outline','Envíos'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Envios:'Envíos', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -265,8 +269,8 @@ async function vistaInicio() {
     const kt = (t, ic, col, num, sub, lnk) => `<div class="kt"><div class="cab"><span>${t}</span><span class="ic" style="background:${col}22;color:${col}"><i class="mdi mdi-${ic}"></i></span></div><div class="num" style="color:${col}">${num}</div><div class="sub2">${sub}</div>${lnk ? `<a data-ir="${lnk}">Ver detalle</a>` : ''}</div>`;
     const pend = [...sinCobrar, ...pendientes()];
     const banner = sinCobrar.length ? `<div class="card" style="border-color:var(--acento2);background:#f5d36b14"><div style="display:flex;align-items:center;gap:10px"><i class="mdi mdi-alert-outline" style="font-size:1.6rem;color:var(--acento2)"></i><div><b style="color:var(--acento2)">${sinCobrar.length === 1 ? '1 pedido entregado sin pagar' : `${sinCobrar.length} pedidos entregados sin pagar`}</b><div class="suave sm">Te deben ${fmt(deudaEntregados)} en total</div></div><button class="btn sec" style="margin-left:auto" data-scroll="pend">Ver</button></div></div>` : '';
-    $('main').innerHTML = `<div class="saludo"><div><h1>${saludo}</h1><p>${dias[f.getDay()][0].toUpperCase() + dias[f.getDay()].slice(1)}, ${f.getDate()} de ${meses[f.getMonth()]} de ${f.getFullYear()}</p></div>
-        <div><button class="btn" data-f="venta"><i class="mdi mdi-plus"></i> Nueva venta</button> <button class="btn sec" data-f="compra"><i class="mdi mdi-plus"></i> Nuevo gasto</button></div></div>
+    $('main').innerHTML = `<div class="saludo"><div><h1>${saludo}</h1><p>${dias[f.getDay()][0].toUpperCase() + dias[f.getDay()].slice(1)}, ${f.getDate()} de ${meses[f.getMonth()]} de ${f.getFullYear()}</p></div></div>
+      <div class="accesos"><button data-f="pedido"><i class="mdi mdi-package-variant-closed"></i>Nuevo pedido</button><button data-f="venta"><i class="mdi mdi-cart-outline"></i>Nueva venta</button><button data-f="compra"><i class="mdi mdi-receipt-text-outline"></i>Nuevo gasto</button></div>
       ${impresoras}${banner}
       <div class="card enlace" data-ir="Estadisticas"><i class="mdi mdi-chart-box-outline"></i><span>Ver estadísticas y reportes completos</span><i class="mdi mdi-arrow-right suave"></i></div>
       <p class="suave sm">Resumen de hoy.</p>
