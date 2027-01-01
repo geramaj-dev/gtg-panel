@@ -174,7 +174,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Envios','truck-delivery-outline','Envíos'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Envios:'Envíos', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -185,9 +185,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const guardada = { get() { try { return localStorage.getItem('gtg_clave') || ''; } catch (e) { return ''; } },
                    set(v) { try { v ? localStorage.setItem('gtg_clave', v) : localStorage.removeItem('gtg_clave'); } catch (e) {} } };
 
+// Cada cambio de sección sube NAV: si una LECTURA (datos/tabla/resumen/fil) vuelve cuando ya te fuiste a otra sección,
+// se descarta, así una sección lenta no pisa a la que abriste después.
+let NAVEG = 0;
+const LECTURAS = ['datos', 'tabla', 'resumen', 'fil'];
 async function api(accion, datos = {}) {
+  const n = NAVEG;
   const r = await fetch(API, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ clave: CLAVE, accion, ...datos }) });
   const j = await r.json();
+  if (LECTURAS.includes(accion) && n !== NAVEG) return new Promise(() => {});
   if (!j.ok) throw new Error(j.error);
   return j.data;
 }
@@ -243,7 +249,7 @@ function ir(v, noPush) {
     if (st.sub) { if (st.v === v) { history.back(); return; } history.replaceState({ v }, ''); }
     else if (st.v !== v) history.pushState({ v }, '');
   }
-  VISTA = v; if (!noPush) CUR_SUB = false; actualizarAtras();
+  NAVEG++; VISTA = v; if (!noPush) CUR_SUB = false; actualizarAtras();
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('tituloTop').textContent = v === 'inicio' ? 'GTG 3D' : TITULOS[v];
   $('menu').classList.remove('abierto'); $('velo').classList.remove('on');
@@ -360,7 +366,7 @@ async function hojaEnvio(cod) {
   $('heOk').onclick = () => { const v = +$('heVal').value || 0; if (!(v > 0)) { $('heMsg').textContent = 'Poné el valor del envío, o usá "Quitar envío".'; return; } guardar(v); };
   if ($('heQuitar')) $('heQuitar').onclick = () => guardar(0);
 }
-const pCard = p => `<div class="card pcard" data-ped="${esc(p.codigo)}" style="cursor:pointer"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${esc(p.fecha)} · ${fmt(p.total)}${p.pago ? ' · ' + esc(p.pago) : ''}</span>${chipEnvio(p)}</div>${pill(p.estado)}</div>`;
+const pCard = p => `<div class="card pcard" data-ped="${esc(p.codigo)}" style="cursor:pointer"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${esc(p.fecha)} · ${fmt(p.total)}${p.pago ? ' · ' + esc(p.pago) : ''}</span>${chipEnvio(p)}</div><div style="text-align:right">${pill(p.estado)}<br><button class="btn sec" data-ped="${esc(p.codigo)}" style="margin-top:8px;padding:6px 14px"><i class="mdi mdi-pencil"></i> Editar</button></div></div>`;
 
 function paginar(cont, btn, lista, render, n = 10) {
   if (!lista.length) { cont.innerHTML = '<p class="suave sm">Sin registros.</p>'; btn.hidden = true; return; }
@@ -378,8 +384,8 @@ async function vistaPedidos(todos) {
     const nuevo = '<button class="btn" data-f="pedido"><i class="mdi mdi-plus"></i> Nuevo pedido</button>';
     if (todos) {
       $('main').innerHTML = `<div class="barra"><h1>Todos los pedidos</h1><div>${nuevo}<button class="btn sec" id="agrupados">Volver</button></div></div>
-        <input id="buscar" class="buscar" placeholder="Buscar..."><div class="tabla"><table><thead><tr><th>Código</th><th>Fecha</th><th>Cliente</th><th>Detalle</th><th>Estado</th><th>Total</th><th>Pago</th><th>Envío</th></tr></thead><tbody id="filas"></tbody></table></div>`;
-      const dibujar = q => { $('filas').innerHTML = PEDIDOS.filter(p => !q || Object.values(p).join(' ').toLowerCase().includes(q)).map(p => `<tr data-ped="${esc(p.codigo)}" style="cursor:pointer"><td>${esc(p.codigo)}</td><td>${esc(p.fecha)}</td><td>${esc(p.cliente)}</td><td>${esc(p.detalle)}</td><td>${pill(p.estado)}</td><td>${fmt(p.total)}</td><td>${pill(p.pago)}</td><td>${pill(p.envio)}</td></tr>`).join(''); };
+        <input id="buscar" class="buscar" placeholder="Buscar..."><div class="tabla"><table><thead><tr><th>Código</th><th>Fecha</th><th>Cliente</th><th>Detalle</th><th>Estado</th><th>Total</th><th>Pago</th><th>Envío</th><th></th></tr></thead><tbody id="filas"></tbody></table></div>`;
+      const dibujar = q => { $('filas').innerHTML = PEDIDOS.filter(p => !q || Object.values(p).join(' ').toLowerCase().includes(q)).map(p => `<tr data-ped="${esc(p.codigo)}" style="cursor:pointer"><td>${esc(p.codigo)}</td><td>${esc(p.fecha)}</td><td>${esc(p.cliente)}</td><td>${esc(p.detalle)}</td><td>${pill(p.estado)}</td><td>${fmt(p.total)}</td><td>${pill(p.pago)}</td><td>${pill(p.envio)}</td><td><button class="btn sec" data-ped="${esc(p.codigo)}" style="padding:5px 12px">Editar</button></td></tr>`).join(''); };
       dibujar(''); $('buscar').oninput = e => dibujar(e.target.value.trim().toLowerCase()); $('agrupados').onclick = () => vistaPedidos();
       return;
     }
@@ -397,9 +403,17 @@ async function editarPedido(cod) {
   const p = PEDIDOS.find(x => x.codigo === cod);
   if (!p) return;
   if (!DATOS) DATOS = await api('datos');
+  MODO = 'editarPedido';
+  const bloqueado = norm(p.envio) === 'entregado' || /^pagado/i.test(String(p.pago));
   const opts = (lista, sel) => lista.map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x) || '(vacío)'}</option>`).join('');
   $('main').innerHTML = `<div class="barra"><h1>Pedido ${esc(p.codigo)}</h1><button class="btn sec" id="cancelar">Cancelar</button></div>
     <section class="card"><p><b>${esc(p.cliente)}</b> · ${esc(p.tel)}</p><p class="suave">${esc(p.detalle)}</p><p class="suave sm">Pedido del ${esc(p.fecha)} · Presupuesto ${fmt(p.total)}</p>${norm(p.envio) === 'entregado' || /^pagado/i.test(p.pago) ? `<p class="err"><i class="mdi mdi-alert-outline"></i> Este pedido figura ${norm(p.envio) === 'entregado' ? 'entregado' : ''}${norm(p.envio) === 'entregado' && /^pagado/i.test(p.pago) ? ' y ' : ''}${/^pagado/i.test(p.pago) ? 'pagado' : ''}. Si ya se vendió, no se puede borrar.</p>` : ''}</section>
+    <section class="card" id="secItems"><h2>Productos del pedido</h2>${bloqueado
+      ? `<p>${esc(p.detalle)}</p><p class="suave sm">Ya está cobrado o entregado: para cambiar los productos, primero borrá la venta.</p>`
+      : `<p class="suave sm">Lo que pidió el cliente. Cambiá cantidades, precios, o agregá y quitá productos.</p><div id="lineas"><p class="suave">Cargando productos...</p></div>
+         <button class="btn sec full" id="addLinea" type="button" style="margin-top:8px"><i class="mdi mdi-plus"></i> Agregar producto</button>
+         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px"><b>Total del pedido</b><b id="total" style="color:var(--acento2);font-size:1.2rem">$ 0</b></div>
+         <p class="suave sm" id="antes"></p>`}</section>
     <section class="card">
       <label>Estado del pedido<select id="eEstado">${opts(DATOS.estados, p.estado)}</select></label>
       <label>Estado del envío<select id="eEnvio">${opts(['', ...DATOS.envios], p.envio)}</select></label>
@@ -408,6 +422,21 @@ async function editarPedido(cod) {
     <p id="msg" class="err"></p><button class="btn full" id="guardar">Guardar cambios</button>
     <button class="btn sec full" id="borrarPed" style="margin-top:12px;color:var(--rojo)"><i class="mdi mdi-trash-can-outline"></i> Borrar pedido</button>`;
   $('cancelar').onclick = () => ir('Pedidos');
+  let cambioItems = false, totalAntes = Number(p.total) || 0;
+  if (!bloqueado) {
+    const nota = () => { $('antes').textContent = cambioItems ? `Antes: ${fmt(totalAntes)} · al guardar se actualiza el presupuesto del pedido` : ''; };
+    $('addLinea').onclick = () => { agregarLinea(); cambioItems = true; calcular(); nota(); };
+    $('lineas').addEventListener('input', () => { cambioItems = true; nota(); });
+    $('lineas').addEventListener('change', () => { cambioItems = true; nota(); });
+    $('lineas').addEventListener('click', e => { if (e.target.closest('.x')) { cambioItems = true; nota(); } });
+    try {
+      const its = await api('itemsPedido', { codigo: cod });
+      $('lineas').innerHTML = '';
+      if (its.length) its.forEach(i => agregarLinea(i));
+      else { agregarLinea(); $('antes').textContent = 'Este pedido no tenía productos cargados en detalle (decía: ' + p.detalle + '). Cargalos acá.'; cambioItems = true; }
+      calcular();
+    } catch (e) { $('lineas').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  }
   $('borrarPed').onclick = async () => {
     $('msg').textContent = '';
     try {
@@ -418,8 +447,18 @@ async function editarPedido(cod) {
     } catch (e) { $('msg').textContent = e.message; $('borrarPed').disabled = false; }
   };
   $('guardar').onclick = async () => {
+    let items = null;
+    if (!bloqueado && cambioItems) {
+      items = [...document.querySelectorAll('#lineas .linea')].map(l => {
+        const v = l.querySelector('.sel').value, otro = v === 'otro';
+        return { nombre: otro ? l.querySelector('.nom').value : (v === '' ? '' : DATOS.productos[v].nombre), esNuevo: otro,
+                 guardar: l.querySelector('.gua').checked, color: l.querySelector('.col').value.trim(), precio: l.querySelector('.pre').value, cantidad: l.querySelector('.can').value };
+      });
+      if (!items.length || !items.every(i => i.nombre.trim() && i.precio !== '' && +i.cantidad > 0)) { $('msg').textContent = 'Revisá los productos: nombre, precio y cantidad.'; return; }
+    }
     $('guardar').disabled = true; $('msg').textContent = 'Guardando...';
-    try { await api('actualizarPedido', { codigo: cod, estado: $('eEstado').value, estadoEnvio: $('eEnvio').value, fechaEnvio: $('eFecha').value, pago: $('ePago').value }); DATOS = null; vistaPedidos(); }
+    try { if (items) await api('actualizarItemsPedido', { codigo: cod, items });
+          await api('actualizarPedido', { codigo: cod, estado: $('eEstado').value, estadoEnvio: $('eEnvio').value, fechaEnvio: $('eFecha').value, pago: $('ePago').value }); DATOS = null; vistaPedidos(); }
     catch (e) { $('msg').textContent = 'Error: ' + e.message; $('guardar').disabled = false; }
   };
 }
