@@ -121,6 +121,14 @@
   .accesos button { background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:14px 6px; color:var(--texto); font:inherit; font-size:.88rem; font-weight:600; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; }
   .accesos button i { font-size:1.7rem; color:var(--acento); }
   .accesos button:active, .accesos button:hover { border-color:var(--acento); background:#241c3a; }
+  .sugs { border:1px solid var(--borde); border-radius:10px; background:var(--panel); margin:-4px 0 10px; overflow:hidden; }
+  .sugs div { padding:10px 12px; display:flex; justify-content:space-between; gap:10px; cursor:pointer; }
+  .sugs div + div { border-top:1px solid var(--borde); }
+  .sugs small { color:var(--suave); } .sugs .nuevo { display:block; cursor:default; color:var(--suave); font-size:.9rem; }
+  .chipenv { display:inline-block; font-size:.78rem; padding:3px 10px; margin-top:6px; border:1px dashed var(--suave); border-radius:999px; color:var(--suave); cursor:pointer; background:none; font-family:inherit; }
+  .chipenv.con { border-style:solid; border-color:var(--acento); color:var(--acento); }
+  .hoja { position:fixed; inset:0; background:rgba(0,0,0,.62); z-index:60; display:flex; align-items:flex-end; justify-content:center; }
+  .hoja .card { width:100%; max-width:480px; margin:0; border-radius:18px 18px 0 0; max-height:92vh; overflow:auto; }
   .enlace { display:flex; align-items:center; gap:12px; padding:14px 16px; margin-bottom:16px; cursor:pointer; }
   .enlace i:first-child { background:rgba(167,139,250,.16); color:var(--acento); border-radius:9px; width:36px; height:36px; display:grid; place-items:center; }
   .enlace span { flex:1; }
@@ -166,7 +174,7 @@
 
 <script>
 // Pegá acá la URL de tu API (la que termina en /exec)
-const API = "https://script.google.com/macros/s/AKfycbyeecaSzvd99vo2pdFCP-I8Gbidl5qsCy_FmIlYGSu4cFWE1gFZnYnKskxj1wcCr71qBQ/exec";
+const API = "PEGAR_URL_API";
 
 const NAV = [['inicio','home-outline','Inicio'],['Pedidos','package-variant-closed','Pedidos'],['Ventas','cart-outline','Ventas y detalle'],['Envios','truck-delivery-outline','Envíos'],['Gastos','receipt-text-outline','Compras y gastos'],['Materia','printer-3d-nozzle-outline','Filamentos'],['Productos','tag-outline','Productos'],['Clientes','account-group-outline','Clientes'],['Estadisticas','chart-pie','Estadísticas'],['Resumen','cash-multiple','Resumen amortización']];
 const TITULOS = { Pedidos:'Pedidos', Ventas:'Ventas y detalle', Envios:'Envíos', Gastos:'Compras y gastos', Materia:'Filamentos', Productos:'Productos', Clientes:'Clientes', Estadisticas:'Estadísticas', Resumen:'Resumen amortización' };
@@ -205,6 +213,7 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-ir]'); if (g) return ir(g.dataset.ir);
   const sc = e.target.closest('[data-scroll]'); if (sc) { const t = document.getElementById(sc.dataset.scroll); if (t) t.scrollIntoView({ behavior: 'smooth' }); return; }
   const en = e.target.closest('[data-entregar]'); if (en) return entregarSolo(en.dataset.entregar);
+  const ce = e.target.closest('[data-envio]'); if (ce) return hojaEnvio(ce.dataset.envio);
   const b = e.target.closest('[data-f]'); if (b) return abrirForm(b.dataset.f, b.dataset.cod);
   const p = e.target.closest('[data-ped]'); if (p) return editarPedido(p.dataset.ped);
   const a = e.target.closest('[data-act]'); if (a) ACC[a.dataset.act](a.dataset.id);
@@ -285,7 +294,7 @@ async function vistaInicio() {
       ${pend.map(p => norm(p.envio) === 'entregado'
         ? `<div class="card pcard" style="border-color:var(--rojo)"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="est r">Entregado · debe ${fmt(monto(p))}</span><br><span class="suave sm">${falta(p)}</span></div>
         <div style="text-align:right"><button class="btn" data-f="ventaPedido" data-cod="${esc(p.codigo)}">Cobrar</button></div></div>`
-        : `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${debe(p) ? 'Falta cobrar ' + fmt(monto(p)) + ' (' + falta(p) + ')' : 'Todo pagado'}</span></div>
+        : `<div class="card pcard"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${debe(p) ? 'Falta cobrar ' + fmt(monto(p)) + ' (' + falta(p) + ')' : 'Todo pagado'}</span>${chipEnvio(p)}</div>
         <div style="text-align:right">${pill(p.estado)}<br>${debe(p)
           ? `<button class="btn sec" style="margin-top:8px" data-entregar="${esc(p.codigo)}">Solo entregar</button><br><button class="btn" style="margin-top:6px" data-f="ventaPedido" data-cod="${esc(p.codigo)}">${pagadoPed(p) ? 'Entregar y cobrar envío' : 'Entregar y cobrar'}</button>`
           : `<button class="btn" style="margin-top:8px" data-entregar="${esc(p.codigo)}">Entregar</button>`}</div></div>`).join('') || '<p class="suave">No hay pedidos pendientes.</p>'}`;
@@ -319,7 +328,39 @@ const envPend = p => (p.envioValor || 0) > 0 && !/^pagado/i.test(String(p.envioP
 const yaCobrado = p => pagadoPed(p) && !envPend(p);   // no queda nada por cobrar (ni pedido ni envío)
 const pendientes = () => DATOS.pedidos.filter(p => String(p.envio).toLowerCase() !== 'entregado');
 const iso = s => { const m = String(s).match(/^(\d+)\/(\d+)\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
-const pCard = p => `<div class="card pcard" data-ped="${esc(p.codigo)}" style="cursor:pointer"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${esc(p.fecha)} · ${fmt(p.total)}${p.pago ? ' · ' + esc(p.pago) : ''}</span></div>${pill(p.estado)}</div>`;
+// Botoncito "+ envío" / "Envío $X" de cada tarjeta de pedido (solo mientras el pedido no se entregó y el envío no está pagado)
+const chipEnvio = p => (norm(p.envio) === 'entregado' || /^pagado/i.test(String(p.envioPago || ''))) ? '' :
+  `<br><button class="chipenv ${p.envioValor > 0 ? 'con' : ''}" data-envio="${esc(p.codigo)}">${p.envioValor > 0 ? `Envío ${fmt(p.envioValor)} · cambiar` : '+ envío'}</button>`;
+async function hojaEnvio(cod) {
+  try { if (!DATOS) DATOS = await api('datos'); } catch (e) { return alert(e.message); }
+  const p = DATOS.pedidos.find(x => x.codigo === cod); if (!p) return alert('No encontré el pedido ' + cod + '.');
+  const medios = DATOS.mediosCobro || DATOS.medios.filter(x => !/entrega/i.test(x));
+  const d = document.createElement('div'); d.className = 'hoja'; d.id = 'hoja';
+  d.innerHTML = `<div class="card"><h2 style="margin-top:0">Envío · ${esc(p.codigo)} · ${esc(p.cliente)}</h2>
+    <label>Valor del envío<input id="heVal" type="number" min="0" step="any" inputmode="decimal" value="${p.envioValor > 0 ? p.envioValor : ''}" placeholder="Ej: 1500"></label>
+    <h2 style="margin-top:14px">¿Ya pagó el envío?</h2>
+    <div class="pagos" style="grid-template-columns:1fr 1fr"><label class="pill"><input type="radio" name="hePaga" value="no" checked>Todavía no (paga en la entrega)</label><label class="pill"><input type="radio" name="hePaga" value="si">Ya pagó el envío</label></div>
+    <div id="heMedio" hidden><h2 style="margin-top:14px">¿Cómo pagó?</h2><div class="pagos">${medios.map(x => `<label class="pill"><input type="radio" name="heMed" value="${esc(x)}">${esc(x.replace('Tranferencia', 'Transferencia'))}</label>`).join('')}</div></div>
+    <p id="heMsg" class="err"></p>
+    <button class="btn full" id="heOk">Guardar envío</button>
+    ${p.envioValor > 0 ? '<button class="btn sec full" id="heQuitar" style="margin-top:8px">Quitar envío (retira en persona)</button>' : ''}
+    <button class="btn sec full" id="heNo" style="margin-top:8px">Cancelar</button></div>`;
+  document.body.appendChild(d);
+  const cerrar = () => d.remove();
+  d.onclick = e => { if (e.target === d) cerrar(); };
+  $('heNo').onclick = cerrar;
+  d.querySelectorAll('input[name=hePaga]').forEach(r => r.onchange = () => { $('heMedio').hidden = d.querySelector('input[name=hePaga]:checked').value !== 'si'; });
+  const guardar = async valor => {
+    const si = d.querySelector('input[name=hePaga]:checked').value === 'si', med = d.querySelector('input[name=heMed]:checked');
+    $('heMsg').textContent = '';
+    if (valor > 0 && si && !med) { $('heMsg').textContent = 'Elegí cómo pagó: efectivo o transferencia.'; return; }
+    try { await api('guardarEnvio', { codigo: cod, envioValor: valor, pagado: valor > 0 && si, medioPago: med ? med.value : '', fecha: DATOS.hoy }); cerrar(); DATOS = null; ir(VISTA); }
+    catch (e) { $('heMsg').textContent = e.message; }
+  };
+  $('heOk').onclick = () => { const v = +$('heVal').value || 0; if (!(v > 0)) { $('heMsg').textContent = 'Poné el valor del envío, o usá "Quitar envío".'; return; } guardar(v); };
+  if ($('heQuitar')) $('heQuitar').onclick = () => guardar(0);
+}
+const pCard = p => `<div class="card pcard" data-ped="${esc(p.codigo)}" style="cursor:pointer"><div><b>${esc(p.codigo)}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${esc(p.fecha)} · ${fmt(p.total)}${p.pago ? ' · ' + esc(p.pago) : ''}</span>${chipEnvio(p)}</div>${pill(p.estado)}</div>`;
 
 function paginar(cont, btn, lista, render, n = 10) {
   if (!lista.length) { cont.innerHTML = '<p class="suave sm">Sin registros.</p>'; btn.hidden = true; return; }
@@ -332,7 +373,8 @@ async function vistaPedidos(todos) {
   $('main').innerHTML = '<p class="suave">Cargando...</p>';
   try {
     const t = await api('tabla', { nombre: 'Pedidos' });
-    PEDIDOS = t.filas.slice().reverse().map(r => { const v = r.valores; return { fila: r.fila, codigo: v[0], fecha: v[1], cliente: v[2], tel: v[3], detalle: v[4], total: v[5], estado: v[6], fenvio: v[7], envio: v[8], pago: v[11] }; });
+    const ix = n => (t.titulos || []).findIndex(x => norm(x) === norm(n)), iP = ix('Pago del pedido'), iJ = ix('Costo de envío'), iK = ix('Pago del envío');
+    PEDIDOS = t.filas.slice().reverse().map(r => { const v = r.valores; return { fila: r.fila, codigo: v[0], fecha: v[1], cliente: v[2], tel: v[3], detalle: v[4], total: v[5], estado: v[6], fenvio: v[7], envio: v[8], pago: v[iP >= 0 ? iP : 12], envioValor: iJ >= 0 ? Number(v[iJ]) || 0 : 0, envioPago: iK >= 0 ? String(v[iK] || '') : '' }; });
     const nuevo = '<button class="btn" data-f="pedido"><i class="mdi mdi-plus"></i> Nuevo pedido</button>';
     if (todos) {
       $('main').innerHTML = `<div class="barra"><h1>Todos los pedidos</h1><div>${nuevo}<button class="btn sec" id="agrupados">Volver</button></div></div>
@@ -395,28 +437,27 @@ function htmlForm(m) {
     ${vp ? `<section class="card"><label>Código del pedido<input id="codigo" list="lPed" autocomplete="off" placeholder="Elegí o escribí el código" style="text-transform:uppercase"></label>
       <datalist id="lPed">${DATOS.pedidos.filter(p => !yaCobrado(p)).map(p => `<option value="${esc(p.codigo)}">${esc(p.cliente)} · ${esc(p.estado)}</option>`).join('')}</datalist><div id="tagPed" class="tag"></div><div id="aviso"></div></section>` : ''}
     <section class="card"><div class="grid2">
-      <label>Cliente<input id="cliente" list="lCli" autocomplete="off" placeholder="Nombre y apellido" ${ro}></label>
+      <label>Cliente<input id="cliente" autocomplete="off" placeholder="Nombre y apellido" ${ro}></label>
       <label>Teléfono<input id="tel" inputmode="tel" ${ro}></label></div>
-      <datalist id="lCli">${DATOS.clientes.map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist>
+      <div id="sugCli" class="sugs" hidden></div>
       <div id="tag" class="tag"></div>
       <label>${t[1]}<input id="fecha" type="date"></label></section>
     <section class="card" id="secProd"><h2>Productos</h2><div id="lineas"></div>
       <button class="btn sec" style="width:100%" id="mas" type="button">+ Agregar producto</button>
       <div class="total"><span>${t[2]}</span><b id="total">$ 0</b></div><p id="desc" class="sm" style="text-align:right;margin:4px 0 0"></p><p id="desg" class="sm suave" style="text-align:right;margin:4px 0 0"></p></section>
-    <section class="card" id="secEnv"><h2>Envío</h2>
+    ${m !== 'pedido' ? `<section class="card" id="secEnv"><h2>Envío</h2>
       <div class="pagos" style="grid-template-columns:1fr 1fr"><label class="pill"><input type="radio" name="hayEnv" value="no" checked>Sin envío</label><label class="pill"><input type="radio" name="hayEnv" value="si">Con envío</label></div>
       <div id="envCampos" hidden><label>Valor del envío<input id="envVal" type="number" min="0" step="any" inputmode="decimal"></label>
       <label class="chk" id="envCobrarL"${m !== 'ventaPedido' ? ' hidden' : ''}><input type="checkbox" id="envCobrar" checked> Cobrar el envío ahora</label>
-      <p id="envNota" class="suave sm"></p></div></section>
+      <p id="envNota" class="suave sm"></p></div></section>` : ''}
     ${m === 'pedido'
       ? `<section class="card"><h2>Estado del pedido</h2><select id="estado">${DATOS.estados.map(e => `<option>${esc(e)}</option>`).join('')}</select>
          <p class="suave sm">Se sugiere "En Empaquetado" si todos los productos tienen stock, y "En Fabricación" si no. Podés cambiarlo.</p></section>
          <section class="card" id="secPagoPed"><h2>¿Ya pagó algo?</h2>
            <div class="pagos"><label class="pill"><input type="radio" name="quePaga" value="nada" checked>Todavía nada (paga en la entrega)</label>
-           <label class="pill"><input type="radio" name="quePaga" value="pedido">Ya pagó el pedido</label>
-           <label class="pill" id="qpEnvio" hidden><input type="radio" name="quePaga" value="envio">Ya pagó solo el envío</label>
-           <label class="pill" id="qpAmbos" hidden><input type="radio" name="quePaga" value="ambos">Ya pagó pedido y envío</label></div>
-           <div id="medioPed" hidden><h2 style="margin-top:14px">¿Cómo pagó?</h2><div class="pagos">${(DATOS.mediosCobro || DATOS.medios.filter(x => !/entrega/i.test(x))).map(x => `<label class="pill"><input type="radio" name="pago" value="${esc(x)}">${esc(x.replace('Tranferencia', 'Transferencia'))}</label>`).join('')}</div></div></section>`
+           <label class="pill"><input type="radio" name="quePaga" value="pedido">Ya pagó el pedido</label></div>
+           <div id="medioPed" hidden><h2 style="margin-top:14px">¿Cómo pagó?</h2><div class="pagos">${(DATOS.mediosCobro || DATOS.medios.filter(x => !/entrega/i.test(x))).map(x => `<label class="pill"><input type="radio" name="pago" value="${esc(x)}">${esc(x.replace('Tranferencia', 'Transferencia'))}</label>`).join('')}</div></div>
+           <p class="suave sm" style="margin-top:12px"><i class="mdi mdi-truck-delivery-outline"></i> El envío se agrega después, desde la sección Envíos o al cobrar el pedido.</p></section>`
       : `<section class="card"><h2>Pago</h2><div class="pagos">${(DATOS.mediosCobro || DATOS.medios.filter(x => !/entrega/i.test(x))).map(x => `<label class="pill"><input type="radio" name="pago" value="${esc(x)}">${esc(x.replace('Tranferencia', 'Transferencia'))}</label>`).join('')}</div></section>`}
     <p id="msg" class="err"></p><button id="guardar" class="btn full" type="button">${t[3]}</button>`;
 }
@@ -437,12 +478,22 @@ async function abrirForm(modo, cod) {
     const n = $('cliente').value.trim().toLowerCase(), c = DATOS.clientes.find(c => c.nombre.toLowerCase() === n);
     $('tag').textContent = !n ? '' : c ? 'Cliente existente' : 'Cliente nuevo: se va a guardar';
     if (c && !$('tel').value) $('tel').value = c.telefono;
+    sugerirClientes();
+  };
+  $('cliente').onfocus = sugerirClientes;
+  $('cliente').onblur = () => setTimeout(() => { if ($('sugCli')) $('sugCli').hidden = true; }, 150);
+  $('sugCli').onpointerdown = e => {
+    const it = e.target.closest('[data-sc]'); if (!it) return;
+    e.preventDefault();
+    const c = DATOS.clientes.find(x => x.nombre === it.dataset.sc); if (!c) return;
+    $('cliente').value = c.nombre; if (c.telefono) $('tel').value = c.telefono;
+    $('tag').textContent = 'Cliente existente'; $('sugCli').hidden = true;
   };
   if ($('secEnv')) {
-    document.querySelectorAll('input[name=hayEnv]').forEach(r => r.onchange = () => { $('envCampos').hidden = !(document.querySelector('input[name=hayEnv]:checked').value === 'si'); calcular(); opcionesPago(); });
-    if ($('secPagoPed')) document.querySelectorAll('input[name=quePaga]').forEach(r => r.onchange = opcionesPago);
-    $('envVal').oninput = () => { calcular(); opcionesPago(); }; $('envCobrar').onchange = calcular;
+    document.querySelectorAll('input[name=hayEnv]').forEach(r => r.onchange = () => { $('envCampos').hidden = !(document.querySelector('input[name=hayEnv]:checked').value === 'si'); calcular(); });
+    $('envVal').oninput = calcular; $('envCobrar').onchange = calcular;
   }
+  if ($('secPagoPed')) document.querySelectorAll('input[name=quePaga]').forEach(r => r.onchange = opcionesPago);
   if (modo === 'ventaPedido') $('codigo').oninput = cargarPedido;
   $('guardar').onclick = guardarForm;
   agregarLinea();
@@ -518,6 +569,17 @@ function sugerirEstado() {
   if (v.length) $('estado').value = v.every(x => x !== 'otro' && DATOS.productos[x].stock) ? 'En Empaquetado' : 'En Fabricación';
 }
 
+function sugerirClientes() {   // lista propia de clientes que se va filtrando con cada letra
+  const z = $('sugCli'); if (!z) return;
+  const txt = $('cliente').value.trim(), q = norm(txt);
+  if (MODO === 'ventaPedido' || !q) { z.hidden = true; return; }
+  const L = DATOS.clientes.filter(c => norm(c.nombre).includes(q))
+    .sort((a, b) => (norm(a.nombre).startsWith(q) ? 0 : 1) - (norm(b.nombre).startsWith(q) ? 0 : 1) || a.nombre.localeCompare(b.nombre)).slice(0, 6);
+  const exacto = DATOS.clientes.some(c => norm(c.nombre) === q);
+  z.innerHTML = L.map(c => `<div data-sc="${esc(c.nombre)}"><span>${esc(c.nombre)}</span><small>${esc(c.telefono || '')}</small></div>`).join('')
+    + (exacto ? '' : `<div class="nuevo">Cliente nuevo: <b>${esc(txt)}</b> (se guarda al cargar)</div>`);
+  z.hidden = false;
+}
 function envReset(p) {
   if (!$('secEnv')) return;
   const sol = MODO === 'ventaPedido' && p && pagadoPed(p) && envPend(p), pag = p && /^pagado/i.test(String(p.envioPago));
@@ -528,13 +590,9 @@ function envReset(p) {
   $('envNota').textContent = !p || !(p.envioValor > 0) ? '' : pag ? 'El envío ya está pagado: no se cobra de nuevo.' : sol ? 'El pedido ya está pagado: solo se cobra el envío.' : 'Envío a pagar en la entrega.';
   $('secProd').style.display = sol ? 'none' : '';
 }
-function opcionesPago() {   // formulario de pedido: qué opciones de pago se ofrecen
+function opcionesPago() {   // formulario de pedido: el medio de pago solo se pide si ya pagó
   if (!$('secPagoPed')) return;
-  const con = document.querySelector('input[name=hayEnv]:checked').value === 'si' && (+$('envVal').value || 0) > 0;
-  $('qpEnvio').hidden = !con; $('qpAmbos').hidden = !con;
-  let q = document.querySelector('input[name=quePaga]:checked');
-  if (!con && q && (q.value === 'envio' || q.value === 'ambos')) { document.querySelector('input[name=quePaga][value=nada]').checked = true; q = null; }
-  $('medioPed').hidden = (document.querySelector('input[name=quePaga]:checked').value === 'nada');
+  $('medioPed').hidden = document.querySelector('input[name=quePaga]:checked').value === 'nada';
 }
 function envEstado() {
   if (!$('secEnv')) return { valor: 0, cobrar: false, solo: false };
@@ -592,7 +650,7 @@ async function guardarForm() {
   try {
     if (MODO === 'editarVenta') { await api('editarVenta', { ...base, id: EDIT_ID, medioPago: pago.value }); ir('Ventas'); return; }
     if (MODO === 'pedido') {
-      const r = await api('guardarPedido', { ...base, estado: $('estado').value, envioValor: ev.valor, pedidoPagado: qp === 'pedido' || qp === 'ambos', envioPagado: qp === 'envio' || qp === 'ambos', medioPago: pago ? pago.value : '' });
+      const r = await api('guardarPedido', { ...base, estado: $('estado').value, pedidoPagado: qp === 'pedido', medioPago: pago ? pago.value : '' });
       listo('Pedido guardado', r.codigo, 'Este es el código para que el cliente consulte el estado.' + (r.idVenta ? ` Se registró el pago (${r.idVenta}).` : ''), r.aPagar > 0 ? 'Falta pagar' : 'Pagado', r.aPagar);
     } else {
       const r = await api('guardarVenta', { ...base, medioPago: pago.value, codigoPedido: cod, envioValor: ev.valor, cobraEnvio: ev.cobrar, soloEnvio: ev.solo, descuento: DESC });
@@ -673,24 +731,27 @@ function barras(datos) {
 
 
 // ===== Envíos =====
-let ENV_F = 'desp';
+let ENV_F = 'listos';
 const envEntregado = p => norm(p.envio) === 'entregado';
-const ENV_FILTROS = { desp: ['Por despachar', p => !envEntregado(p)], cobrar: ['Envío sin cobrar', p => envPend(p)], entr: ['Entregados', p => envEntregado(p)] };
+const ENV_FILTROS = { listos: ['Listos para entregar', p => !envEntregado(p) && (DATOS.entregables || ['En Empaquetado', 'Terminado']).includes(p.estado)], desp: ['Por despachar', p => !envEntregado(p)], cobrar: ['Envío sin cobrar', p => envPend(p)], entr: ['Entregados', p => envEntregado(p)] };
 function envCard(p) {
-  const ent = envEntregado(p), pp = pagadoPed(p), ep = envPend(p), nada = yaCobrado(p), cod = esc(p.codigo);
+  const ent = envEntregado(p), pp = pagadoPed(p), ep = envPend(p), nada = yaCobrado(p), tiene = p.envioValor > 0, cod = esc(p.codigo);
   const chip = (ok, t) => `<span class="est ${ok ? 'v' : 'o'}">${t}</span>`;
   const aCobrar = pp ? p.envioValor : p.total + (ep ? p.envioValor : 0);
   const principal = !nada
     ? `<button class="btn" style="flex:1 1 100%" data-f="ventaPedido" data-cod="${cod}">${pp ? 'Cobrar envío' : 'Cobrar'}${ent ? '' : ' y entregar'} ${fmt(aCobrar)}</button>`
     : (!ent ? `<button class="btn" style="flex:1 1 100%" data-entregar="${cod}">Entregar</button>` : '');
-  const chicos = (ep && !(ent && pp) ? `<button class="btn sec" style="flex:1" data-act="envcobrar" data-id="${cod}">Cobrar solo el envío</button>` : '') + (!ent && !nada ? `<button class="btn sec" style="flex:1" data-entregar="${cod}">Solo entregar</button>` : '');
-  return `<div class="card" id="env-${cod}"><div class="pcard"><div><b>${cod}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">Envío ${fmt(p.envioValor)}</span></div>${pill(p.estado)}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">${chip(pp, pp ? 'Pedido pagado' : 'Pedido sin pagar')}${chip(!ep, !ep ? 'Envío pagado' : 'Envío: pagar en entrega')}${ent ? '<span class="est v">Entregado</span>' : ''}</div>
+  const editable = !ent && !(tiene && !ep);   // se puede agregar/cambiar mientras no se entregó y el envío no esté pagado
+  const chicos = (ep && !(ent && pp) ? `<button class="btn sec" style="flex:1" data-act="envcobrar" data-id="${cod}">Cobrar solo el envío</button>` : '')
+    + (!ent && !nada ? `<button class="btn sec" style="flex:1" data-entregar="${cod}">Solo entregar</button>` : '')
+    + (editable ? `<button class="btn sec" style="flex:1 1 100%" data-envio="${cod}">${tiene ? 'Cambiar o quitar el envío' : '+ Agregar envío'}</button>` : '');
+  return `<div class="card" id="env-${cod}"><div class="pcard"><div><b>${cod}</b> · ${esc(p.cliente)}<br><span class="suave sm">${esc(p.detalle)}</span><br><span class="suave sm">${tiene ? 'Envío ' + fmt(p.envioValor) : 'Sin envío (retira en persona)'}</span></div>${pill(p.estado)}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">${chip(pp, pp ? 'Pedido pagado' : 'Pedido sin pagar')}${tiene ? chip(!ep, !ep ? 'Envío pagado' : 'Envío: pagar en entrega') : '<span class="est n">Sin envío</span>'}${ent ? '<span class="est v">Entregado</span>' : ''}</div>
     <div class="acc-env" style="display:flex;gap:8px;flex-wrap:wrap">${principal}${chicos}</div></div>`;
 }
 function dibujarEnvios() {
-  const todos = DATOS.pedidos.filter(p => (p.envioValor || 0) > 0), f = ENV_FILTROS[ENV_F], lista = todos.filter(f[1]).reverse();
-  $('envChips').innerHTML = Object.entries(ENV_FILTROS).map(([k, v]) => `<button class="btn ${k === ENV_F ? '' : 'sec'}" data-act="envf" data-id="${k}">${v[0]} (${todos.filter(v[1]).length})</button>`).join('');
+  const todos = DATOS.pedidos.filter(p => (p.envioValor || 0) > 0), base = k => k === 'listos' ? DATOS.pedidos : todos, f = ENV_FILTROS[ENV_F], lista = base(ENV_F).filter(f[1]).reverse();
+  $('envChips').innerHTML = Object.entries(ENV_FILTROS).map(([k, v]) => `<button class="btn ${k === ENV_F ? '' : 'sec'}" data-act="envf" data-id="${k}">${v[0]} (${base(k).filter(v[1]).length})</button>`).join('');
   $('envLista').innerHTML = lista.length ? lista.map(envCard).join('') : '<p class="suave sm">No hay pedidos en esta lista.</p>';
 }
 async function vistaEnvios() {
